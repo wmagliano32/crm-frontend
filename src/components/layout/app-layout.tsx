@@ -1,7 +1,9 @@
 import { NavLink, Outlet } from "react-router-dom"
 import { NotificationsButton } from "@/components/layout/notifications-button"
 import { ThemeToggleButton } from "@/components/layout/theme-toggle-button"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useProgramadosSummary } from "@/hooks/use-programados"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
 
@@ -11,14 +13,24 @@ const ROL_LABEL: Record<string, string> = {
   SOPORTE: "Soporte",
 }
 
-// Fase 2.12, decisión aprobada: dos links de texto, no un sidebar — el
-// primer elemento de navegación real de la app (hasta acá el header solo
-// tenía logo/notificaciones/usuario) y va a seguir siendo así mientras
-// solo haya dos destinos. Un sidebar acá sería over-engineering.
+// Fase 2.12, decisión aprobada: links de texto, no un sidebar — el primer
+// elemento de navegación real de la app (hasta acá el header solo tenía
+// logo/notificaciones/usuario). La Fase 3.8 sumó el tercero; tres siguen
+// entrando bien y un sidebar seguiría siendo over-engineering.
 function NavLinks() {
+  // Fase 3.8, decisión de Walter: el badge va SOLO acá, no en el título de
+  // la pestaña. El título cuenta no leídos (Fase 2.11) y eso significa "te
+  // escribieron", un evento externo y urgente; un recordatorio es
+  // autoimpuesto y ya avisó por push cuando venció. Mezclarlos en el mismo
+  // contador borraría esa diferencia.
+  const { data: summary } = useProgramadosSummary()
+  // Vencidos + fallidos: lo que pide una acción HOY. Los próximos no
+  // llevan badge — que falten tres para el jueves no es una alerta.
+  const pendientesDeAccion = (summary?.vencidos ?? 0) + (summary?.fallidos ?? 0)
+
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      "rounded-md px-2 py-1 text-sm font-medium transition-colors",
+      "flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium transition-colors",
       isActive ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"
     )
   return (
@@ -28,6 +40,12 @@ function NavLinks() {
       </NavLink>
       <NavLink to="/demos" className={linkClass}>
         Demos
+      </NavLink>
+      <NavLink to="/recordatorios" className={linkClass}>
+        Recordatorios
+        {pendientesDeAccion > 0 && (
+          <Badge className="h-4 min-w-4 px-1 text-[10px] tabular-nums">{pendientesDeAccion}</Badge>
+        )}
       </NavLink>
     </nav>
   )
