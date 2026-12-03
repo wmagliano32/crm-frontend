@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/lib/theme-context"
 import { BandejaPage } from "@/pages/bandeja-page"
 import { DemosPage } from "@/pages/demos-page"
 import { LoginPage } from "@/pages/login-page"
+import { RecordatoriosPage } from "@/pages/recordatorios-page"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,6 +34,7 @@ export default function App() {
                   <Route path="/bandeja/:leadId" element={<BandejaPage />} />
                   <Route path="/bandeja/:leadId/ficha" element={<BandejaPage />} />
                   <Route path="/demos" element={<DemosPage />} />
+                  <Route path="/recordatorios" element={<RecordatoriosPage />} />
                 </Route>
               </Route>
             </Routes>

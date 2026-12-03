@@ -422,3 +422,63 @@ export interface LeadExistente {
   phone_e164: string
   es_cliente: boolean
 }
+
+// Fase 3.8: recordatorios internos y mensajes programados. Los dos son la
+// MISMA fila del backend (sales_ai.LeadProgramado) a propósito: cuando un
+// MENSAJE no se puede enviar degrada a aviso interno, y con dos tablas esa
+// degradación perdería el rastro de que empezó siendo un mensaje.
+//   RECORDATORIO → no sale nada al contacto, solo un push al destinatario.
+//   MENSAJE      → sale por WhatsApp, por el mismo camino que el envío
+//                  manual de la bandeja.
+export type TipoProgramado = "RECORDATORIO" | "MENSAJE"
+
+// ENVIADO de un MENSAJE significa "Twilio lo aceptó", NO "el contacto lo
+// recibió": el 63016 de ventana cerrada suele llegar después, por el status
+// callback, y ahí la fila pasa sola a FALLIDO (backend). No rederivar esto
+// en el cliente.
+export type EstadoProgramado = "PENDIENTE" | "ENVIADO" | "FALLIDO" | "CANCELADO"
+
+export interface LeadProgramado {
+  id: number
+  lead: number
+  lead_nombre: string
+  lead_phone_e164: string
+  lead_es_cliente: boolean
+  tipo: TipoProgramado
+  scheduled_at: string
+  texto: string
+  estado: EstadoProgramado
+  // Motivo de la degradación cuando estado es FALLIDO ("Ventana de 24h
+  // cerrada", "Venció sin procesarse", o el error crudo de Twilio).
+  error: string
+  // Derivado POR EL BACKEND (pendiente + scheduled_at ya pasado). Viene
+  // resuelto a propósito para que el badge del nav y la lista no puedan
+  // discrepar por el reloj del navegador.
+  vencido: boolean
+  created_by: number
+  created_by_nombre: string
+  destinatario: number
+  destinatario_nombre: string
+  message: number | null
+  executed_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+// destinatario opcional: sin él, el backend lo completa con el creador.
+export interface CreateProgramadoPayload {
+  lead: number
+  tipo: TipoProgramado
+  scheduled_at: string
+  texto: string
+  destinatario?: number
+}
+
+// GET /api/sales/programados/summary/ — solo del usuario actual. Endpoint
+// propio y no un conteo sobre la lista: el badge vive en el header, visible
+// desde cualquier pantalla.
+export interface ProgramadosSummary {
+  pendientes: number
+  vencidos: number
+  fallidos: number
+}
