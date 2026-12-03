@@ -267,7 +267,7 @@ export function LeadThreadPanel({ leadId, onBack }: { leadId: number; onBack: ()
                     item.type === "separator" ? (
                       <ThreadSeparator key={item.key} label={item.label} muted={item.muted} />
                     ) : (
-                      <ThreadMessageRun key={item.key} messages={item.messages} />
+                      <ThreadMessageRun key={item.key} leadId={leadId} messages={item.messages} />
                     )
                   )}
                   {pending.map((p) => (

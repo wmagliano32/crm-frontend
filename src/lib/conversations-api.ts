@@ -37,6 +37,14 @@ export function sendLeadTemplate(
   })
 }
 
+// CRM Tanda 0: reintenta un mensaje fallido SIN crear otro (mismo registro,
+// mismo texto, adjunto o plantilla). 409 si ya no estaba fallido.
+export function retryLeadMessage(leadId: number, messageId: number): Promise<SendMessageResponse> {
+  return apiFetch<SendMessageResponse>(`/api/sales/leads/${leadId}/messages/${messageId}/retry/`, {
+    method: "POST",
+  })
+}
+
 // POST /api/sales/leads/{id}/send/ — misma razón: resuelve sola la
 // conversación OPEN (o crea una si no hay), así el frontend no necesita
 // rastrear un conversation_id para mandar texto libre (Fase 2.2 ya

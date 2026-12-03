@@ -1,6 +1,8 @@
-import { Bot } from "lucide-react"
+import { Bot, Loader2, TriangleAlert } from "lucide-react"
 import { useMemo } from "react"
 import { ThreadAttachmentPreview } from "@/components/thread/thread-attachment-preview"
+import { Button } from "@/components/ui/button"
+import { useRetryMessage } from "@/hooks/use-retry-message"
 import { deliveryStatusLabel, formatMessageTime, isHumanOutbound } from "@/lib/thread-format"
 import type { ThreadMessage } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -16,10 +18,11 @@ function minuteKey(iso: string): string {
 // seguidos dentro del mismo minuto comparten una sola hora al final,
 // en vez de repetirla bajo cada globo (Fase 2.2, ajuste tras ver datos
 // reales — antes cada mensaje reservaba su propia línea de hora).
-export function ThreadMessageRun({ messages }: { messages: ThreadMessage[] }) {
+export function ThreadMessageRun({ leadId, messages }: { leadId: number; messages: ThreadMessage[] }) {
   const first = messages[0]
   const isOut = first.direction === "OUT"
   const isBot = isOut && !isHumanOutbound(first)
+  const retry = useRetryMessage(leadId)
 
   const subgroups = useMemo(() => {
     const groups: ThreadMessage[][] = []
@@ -42,8 +45,8 @@ export function ThreadMessageRun({ messages }: { messages: ThreadMessage[] }) {
           return (
             <div key={group[0].id} className="flex flex-col gap-0.5">
               {group.map((message) => (
+                <div key={message.id} className={cn("flex flex-col gap-0.5", isOut ? "items-end" : "items-start")}>
                 <div
-                  key={message.id}
                   className={cn(
                     // wrap-anywhere (overflow-wrap:anywhere), no solo
                     // break-words (overflow-wrap:break-word): break-word
@@ -64,6 +67,30 @@ export function ThreadMessageRun({ messages }: { messages: ThreadMessage[] }) {
                       ))}
                     </div>
                   )}
+                </div>
+                {/* CRM Tanda 0: el fallido se muestra en CADA mensaje (no solo
+                    en el último del minuto), con el motivo y el reintento del
+                    mismo mensaje. Solo los que mandó una persona: es lo que
+                    acepta el backend. */}
+                {isOut && !isBot && message.delivery_status === "failed" && (
+                  <div className="flex items-center gap-1.5 px-1 text-[10px] text-destructive">
+                    <TriangleAlert className="h-3 w-3 shrink-0" />
+                    <span>{message.motivo_fallo || "No se pudo enviar."}</span>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="h-4 px-1 text-[10px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      disabled={retry.isPending}
+                      onClick={() => retry.mutate(message.id)}
+                    >
+                      {retry.isPending && retry.variables === message.id ? (
+                        <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                      ) : (
+                        "Reintentar"
+                      )}
+                    </Button>
+                  </div>
+                )}
                 </div>
               ))}
               <span className="flex items-center gap-1 px-1 text-[10px] text-muted-foreground">

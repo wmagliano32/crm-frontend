@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useState } from "react"
 import { sendLeadMessage, sendLeadMessageWithAttachment, sendLeadTemplate } from "@/lib/conversations-api"
-import type { SendMessageResponse, WaSendResult } from "@/lib/types"
+import { apiErrorMessage } from "@/lib/api-client"
+import type { SendMessageResponse } from "@/lib/types"
 
 export interface PendingMessage {
   localId: string
@@ -20,14 +21,6 @@ interface PendingRecord extends PendingMessage {
 }
 
 let pendingIdCounter = 0
-
-function waErrorReason(wa: WaSendResult): string {
-  if (wa.error === "template_required" || wa.code === 63016 || wa.code === "63016") {
-    return "Fuera de la ventana de 24h: requiere una plantilla aprobada."
-  }
-  if (wa.error === "missing to/from") return "Falta configuración de envío (número de origen)."
-  return "No se pudo enviar por WhatsApp."
-}
 
 // Optimistic update: el mensaje aparece "enviando" al instante. Al
 // resolver, si salió bien se descarta el optimista y se invalida el hilo
@@ -49,23 +42,24 @@ export function useSendMessage(leadId: number) {
         setPending((prev) => (prev.some((p) => p.localId === localId) ? prev.map((p) => (p.localId === localId ? { ...p, uploadProgress: fraction } : p)) : prev))
       }
       try {
-        const resp = await request(onProgress)
-        if (resp.wa && resp.wa.ok === false) {
-          const reason = waErrorReason(resp.wa)
-          setPending((prev) =>
-            prev.map((p) => (p.localId === localId ? { ...p, status: "error", errorReason: reason, uploadProgress: null } : p))
-          )
-          return
-        }
+        await request(onProgress)
+        // CRM Tanda 0: si el backend respondió, el mensaje YA está guardado
+        // en el hilo, haya salido o no por WhatsApp (lo guarda antes de
+        // llamar a Twilio y lo marca fallido si lo rechazan). Antes, con
+        // wa.ok === false el provisorio quedaba en rojo, a los 30 s aparecía
+        // además el real fallido y "Reintentar" creaba un tercero. Ahora el
+        // provisorio siempre le deja el lugar al real, que es el que
+        // muestra el motivo y se reintenta (ver ThreadMessageRun).
         setPending((prev) => prev.filter((p) => p.localId !== localId))
         queryClient.invalidateQueries({ queryKey: ["lead-thread", leadId] })
-      } catch {
+      } catch (err) {
+        // Acá el backend NO guardó nada (validación) o no se llegó a él
+        // (red): el provisorio es lo único que hay, y reintentar vuelve a
+        // pedir el mismo envío. El motivo del servidor, si vino, se muestra
+        // tal cual en vez de culpar siempre a la conexión.
+        const reason = apiErrorMessage(err, "No se pudo enviar. Revisá tu conexión.")
         setPending((prev) =>
-          prev.map((p) =>
-            p.localId === localId
-              ? { ...p, status: "error", errorReason: "No se pudo enviar. Revisá tu conexión.", uploadProgress: null }
-              : p
-          )
+          prev.map((p) => (p.localId === localId ? { ...p, status: "error", errorReason: reason, uploadProgress: null } : p))
         )
       }
     },
