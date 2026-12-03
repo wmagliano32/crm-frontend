@@ -214,6 +214,10 @@ export interface ThreadMessage {
   // CRM Tanda 0: motivo del fallo en castellano, ya resuelto por el backend.
   // "" salvo cuando delivery_status es "failed".
   motivo_fallo: string
+  // CRM Tanda 0: empleado que lo mandó. null / "" en los del bot, en los
+  // entrantes y en los salientes anteriores a que existiera el dato.
+  sent_by: number | null
+  sent_by_name: string
   // Sin tipo cerrado a propósito: es donde vive la convención
   // payload.source === "inbox" que distingue humano de bot (ver
   // lib/thread-format.ts isHumanOutbound), no un contrato documentado del

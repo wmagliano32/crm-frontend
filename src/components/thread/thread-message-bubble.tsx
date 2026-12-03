@@ -28,7 +28,13 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
     const groups: ThreadMessage[][] = []
     for (const msg of messages) {
       const last = groups[groups.length - 1]
-      if (last && minuteKey(last[0].created_at) === minuteKey(msg.created_at)) {
+      // CRM Tanda 0: además del minuto, corta cuando cambia el empleado: dos
+      // personas que escriben en el mismo minuto no comparten firma.
+      if (
+        last &&
+        minuteKey(last[0].created_at) === minuteKey(msg.created_at) &&
+        (last[0].sent_by_name ?? "") === (msg.sent_by_name ?? "")
+      ) {
         last.push(msg)
       } else {
         groups.push([msg])
@@ -100,6 +106,7 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
                     Bot ·
                   </span>
                 )}
+                {isOut && !isBot && last.sent_by_name && <span className="font-medium">{last.sent_by_name} ·</span>}
                 {formatMessageTime(last.created_at)}
                 {isOut && last.delivery_status && ` · ${deliveryStatusLabel(last.delivery_status)}`}
               </span>
