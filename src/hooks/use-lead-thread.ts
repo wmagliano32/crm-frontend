@@ -1,6 +1,7 @@
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
+import { CON_CANAL_MS, getEnVivo, SIN_CANAL_MS } from "@/lib/en-vivo"
 import { fetchLeadMessages } from "@/lib/messages-api"
 import type { MessageThreadPage, ThreadMessage } from "@/lib/types"
 
@@ -23,7 +24,11 @@ export function useLeadThread(leadId: number | null) {
   })
 }
 
-const NEW_MESSAGES_POLL_MS = 30_000
+// CRM Tanda 1a: con el canal en vivo conectado, el hilo se recarga solo por
+// cada aviso (use-bandeja-en-vivo); este sondeo queda como red de seguridad
+// cada 60 s. Sin canal, cada 5 s. El reloj gira cada 5 s y decide en cada
+// vuelta.
+const NEW_MESSAGES_POLL_MS = SIN_CANAL_MS
 
 // Fase 2.11.1, Paso 0 aprobado: con el hilo ya abierto, un mensaje nuevo
 // del mismo lead no llega solo — ni useLeadThread ni useLead tienen
@@ -60,7 +65,10 @@ export function usePollNewMessages(
   useEffect(() => {
     if (leadId === null) return
 
+    let ultimaConsulta = Date.now()
     const tick = async () => {
+      if (getEnVivo().conectado && Date.now() - ultimaConsulta < CON_CANAL_MS) return
+      ultimaConsulta = Date.now()
       const afterId = latestIdRef.current
       let page: MessageThreadPage
       try {

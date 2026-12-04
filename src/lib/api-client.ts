@@ -1,6 +1,6 @@
 import { clearTokens, getAccessToken, getRefreshToken, setAccessToken, setTokens } from "@/lib/token-storage"
 
-const API_BASE = import.meta.env.VITE_API_BASE
+export const API_BASE = import.meta.env.VITE_API_BASE
 
 export class ApiError extends Error {
   status: number
@@ -39,7 +39,7 @@ export function apiErrorMessage(err: unknown, fallback = "Ocurrió un error ines
 // dejar que las rutas protegidas redirijan solas.
 export const AUTH_EXPIRED_EVENT = "crm:auth-expired"
 
-function notifyAuthExpired() {
+export function notifyAuthExpired() {
   clearTokens()
   window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
 }
@@ -48,7 +48,7 @@ function notifyAuthExpired() {
 // mismo tiempo: todas esperan la misma promesa en curso.
 let refreshPromise: Promise<string | null> | null = null
 
-async function refreshAccessToken(): Promise<string | null> {
+export async function refreshAccessToken(): Promise<string | null> {
   const refresh = getRefreshToken()
   if (!refresh) return null
 

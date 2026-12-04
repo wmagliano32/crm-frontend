@@ -1,8 +1,11 @@
 import { NavLink, Outlet } from "react-router-dom"
+import { EnVivoAviso } from "@/components/layout/en-vivo-aviso"
 import { NotificationsButton } from "@/components/layout/notifications-button"
+import { SonidoButton } from "@/components/layout/sonido-button"
 import { ThemeToggleButton } from "@/components/layout/theme-toggle-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useBandejaEnVivo } from "@/hooks/use-bandeja-en-vivo"
 import { useProgramadosSummary } from "@/hooks/use-programados"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
@@ -53,6 +56,8 @@ function NavLinks() {
 
 export function AppLayout() {
   const { user, logout } = useAuth()
+  // CRM Tanda 1a: una sola conexión en vivo para toda la app.
+  useBandejaEnVivo()
 
   return (
     <div className="flex h-dvh flex-col bg-background">
@@ -64,6 +69,7 @@ export function AppLayout() {
         {user && (
           <div className="flex items-center gap-2">
             <ThemeToggleButton />
+            <SonidoButton />
             <NotificationsButton />
             <div className="text-right leading-tight">
               <p className="text-sm font-medium">{user.username}</p>
@@ -77,6 +83,7 @@ export function AppLayout() {
       </header>
       {/* Sin padding acá a propósito: la bandeja (y el hilo, en la 2.2) usan
           el ancho y alto completos, cada una maneja su propio espaciado interno. */}
+      <EnVivoAviso />
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <Outlet />
       </main>

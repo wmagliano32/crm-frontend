@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { intervaloDeConsulta } from "@/lib/en-vivo"
 import { fetchLead, fetchLeads } from "@/lib/leads-api"
 
 // Dos queries en paralelo, siempre activas: la bandeja "por defecto" (sin
@@ -23,8 +24,12 @@ import { fetchLead, fetchLeads } from "@/lib/leads-api"
 // actualizarse apenas el usuario cambia de pestaña, que es lo opuesto de
 // lo que se pidió. Si alguien lo saca "para limpiar" sin leer esto, la
 // pestaña vuelve a quedarse muda en segundo plano.
+// CRM Tanda 1a: con el canal en vivo conectado los cambios llegan solos y esto
+// queda como red de seguridad (cada 60 s); sin canal, cada 5 s hasta que vuelva
+// (ver lib/en-vivo.ts). La función se evalúa en cada vuelta, así que el cambio
+// de estado del canal se aplica solo.
 const UNREAD_POLL_OPTIONS = {
-  refetchInterval: 30_000,
+  refetchInterval: () => intervaloDeConsulta(),
   refetchIntervalInBackground: true,
 } as const
 
