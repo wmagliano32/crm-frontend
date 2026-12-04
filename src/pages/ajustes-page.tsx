@@ -5,6 +5,13 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { SelectNative } from "@/components/ui/select-native"
 import {
+  useAprobarFicha,
+  useCalidadCopiloto,
+  useFicha,
+  useFichas,
+  useGuardarFicha,
+} from "@/hooks/use-copiloto"
+import {
   useAjustes,
   useBorrarReglaOrigen,
   useGuardarAjustes,
@@ -36,6 +43,8 @@ export function AjustesPage() {
         </div>
         <AjustesDeEntrada />
         <ReglasDeOrigen />
+        <FichaComercialSeccion />
+        <CalidadDelCopiloto />
       </div>
     </div>
   )
@@ -74,7 +83,7 @@ function AjustesDeEntrada() {
 
 function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
   const guardar = useGuardarAjustes()
-  const [f, setF] = useState<Omit<AjustesCrm, "updated_at">>({
+  const [f, setF] = useState<Omit<AjustesCrm, "updated_at" | "copiloto_gastado_mes_usd" | "ficha_activa_version">>({
     reparto_activo: inicial.reparto_activo,
     modo_primer_contacto: inicial.modo_primer_contacto,
     texto_acuse: inicial.texto_acuse,
@@ -84,6 +93,9 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
     alarma_hora_desde: inicial.alarma_hora_desde,
     alarma_hora_hasta: inicial.alarma_hora_hasta,
     alarma_max_horas: inicial.alarma_max_horas,
+    copiloto_activo: inicial.copiloto_activo,
+    copiloto_tope_mensual_usd: inicial.copiloto_tope_mensual_usd,
+    copiloto_max_llamadas_dia: inicial.copiloto_max_llamadas_dia,
   })
   const cambiar = <K extends keyof typeof f>(campo: K, valor: (typeof f)[K]) => setF((prev) => ({ ...prev, [campo]: valor }))
   const numero = (valor: string) => (valor === "" ? 0 : Number(valor))
@@ -168,6 +180,43 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
         <Campo id="aj-max" etiqueta="No avisar por mensajes de más de (horas)">
           <Input id="aj-max" type="number" min={1} className="max-w-40" value={f.alarma_max_horas} onChange={(e) => cambiar("alarma_max_horas", numero(e.target.value))} />
         </Campo>
+      </Seccion>
+
+      <Seccion
+        titulo="Copiloto del vendedor"
+        descripcion="Lee cada conversación con un prospecto y le sugiere a quien atiende un resumen, el próximo paso y un borrador. Nunca manda nada solo. Solo funciona con una ficha comercial aprobada."
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={f.copiloto_activo} onCheckedChange={(v) => cambiar("copiloto_activo", v === true)} />
+          Copiloto encendido
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo id="aj-tope" etiqueta="Tope de gasto por mes (USD)">
+            <Input
+              id="aj-tope"
+              type="number"
+              min={0}
+              step="1"
+              value={f.copiloto_tope_mensual_usd}
+              onChange={(e) => cambiar("copiloto_tope_mensual_usd", e.target.value)}
+            />
+          </Campo>
+          <Campo id="aj-llamadas" etiqueta="Llamadas por día (máximo)">
+            <Input
+              id="aj-llamadas"
+              type="number"
+              min={1}
+              value={f.copiloto_max_llamadas_dia}
+              onChange={(e) => cambiar("copiloto_max_llamadas_dia", numero(e.target.value))}
+            />
+          </Campo>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Gastado este mes: USD {inicial.copiloto_gastado_mes_usd}.{" "}
+          {inicial.ficha_activa_version === null
+            ? "Todavía no hay una ficha aprobada."
+            : `Usa la ficha comercial v${inicial.ficha_activa_version}.`}
+        </p>
       </Seccion>
 
       {guardar.isError && <p className="text-sm text-destructive">{apiErrorMessage(guardar.error, "No se pudo guardar.")}</p>}
@@ -292,5 +341,202 @@ function FormularioRegla({ regla, onListo }: { regla: ReglaOrigen | null; onList
         </Button>
       </div>
     </form>
+  )
+}
+
+// CRM Tanda 4: la ficha comercial es el único texto del que el copiloto saca precios y
+// condiciones. Cada versión se escribe como borrador, se corrige mientras es borrador y,
+// al aprobarla, pasa a ser la activa y queda de solo lectura (cambiarla es hacer otra
+// versión): así cada sugerencia sabe con qué texto se hizo.
+function FichaComercialSeccion() {
+  const { data: fichas, isLoading, isError } = useFichas()
+  const [elegida, setElegida] = useState<number | "nueva" | null>(null)
+  const activa = fichas?.find((ficha) => ficha.activa)
+
+  return (
+    <Seccion
+      titulo="Ficha comercial"
+      descripcion="Precios, qué incluye cada módulo y qué no se ofrece. Lo que no esté acá, el copiloto no lo afirma."
+    >
+      {elegida !== null ? (
+        <EditorDeFicha
+          key={elegida}
+          id={elegida === "nueva" ? null : elegida}
+          base={activa?.id ?? null}
+          onListo={() => setElegida(null)}
+        />
+      ) : (
+        <>
+          <Button size="sm" variant="outline" className="self-start" onClick={() => setElegida("nueva")}>
+            <Plus className="h-3.5 w-3.5" />
+            Nueva versión
+          </Button>
+          {isLoading && <p className="text-sm text-muted-foreground">Cargando…</p>}
+          {isError && <p className="text-sm text-destructive">No se pudieron cargar las fichas.</p>}
+          {fichas?.length === 0 && <p className="text-sm text-muted-foreground">Todavía no hay ninguna versión.</p>}
+          {fichas?.map((ficha) => (
+            <button
+              key={ficha.id}
+              type="button"
+              onClick={() => setElegida(ficha.id)}
+              className="flex items-start gap-2 rounded-lg border border-border p-2.5 text-left text-sm hover:bg-muted/50"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">
+                  Versión {ficha.version}{" "}
+                  {ficha.activa ? (
+                    <span className="text-xs text-emerald-700">(en uso)</span>
+                  ) : ficha.aprobada ? (
+                    <span className="text-xs text-muted-foreground">(reemplazada)</span>
+                  ) : (
+                    <span className="text-xs text-amber-700">(borrador)</span>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {ficha.largo.toLocaleString("es-AR")} caracteres
+                  {ficha.aprobada_por_nombre ? ` · aprobada por ${ficha.aprobada_por_nombre}` : ""}
+                  {ficha.notas ? ` · ${ficha.notas}` : ""}
+                </p>
+              </div>
+              <Pencil className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+        </>
+      )}
+    </Seccion>
+  )
+}
+
+function EditorDeFicha({ id, base, onListo }: { id: number | null; base: number | null; onListo: () => void }) {
+  // Una versión nueva arranca con el texto de la que está en uso, para corregirla.
+  const origen = useFicha(id ?? base)
+  if ((id !== null || base !== null) && origen.isLoading) return <p className="text-sm text-muted-foreground">Cargando…</p>
+  return (
+    <FormularioFicha
+      id={id}
+      inicial={origen.data ?? null}
+      desdeOtra={id === null && origen.data != null}
+      onListo={onListo}
+    />
+  )
+}
+
+function FormularioFicha({
+  id,
+  inicial,
+  desdeOtra,
+  onListo,
+}: {
+  id: number | null
+  inicial: { contenido: string; notas: string; aprobada: boolean; version: number } | null
+  desdeOtra: boolean
+  onListo: () => void
+}) {
+  const guardar = useGuardarFicha()
+  const aprobar = useAprobarFicha()
+  const [contenido, setContenido] = useState(inicial?.contenido ?? "")
+  const [notas, setNotas] = useState(desdeOtra ? "" : (inicial?.notas ?? ""))
+  const [idActual, setIdActual] = useState<number | null>(id)
+  const soloLectura = idActual !== null && inicial?.aprobada === true
+  const ocupado = guardar.isPending || aprobar.isPending
+
+  function guardarBorrador(luego?: (nuevoId: number) => void) {
+    guardar.mutate(
+      { id: idActual, contenido, notas },
+      {
+        onSuccess: (ficha) => {
+          setIdActual(ficha.id)
+          if (luego) luego(ficha.id)
+        },
+      }
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {desdeOtra && (
+        <p className="text-xs text-muted-foreground">
+          Se copió el texto de la versión {inicial?.version}. Al guardar se crea una versión nueva; la actual sigue en uso hasta que apruebes la nueva.
+        </p>
+      )}
+      {soloLectura && (
+        <p className="text-xs text-muted-foreground">Esta versión ya está aprobada y no se edita. Para cambiarla, hacé una versión nueva.</p>
+      )}
+      <Campo id="fi-contenido" etiqueta="Texto de la ficha">
+        <textarea
+          id="fi-contenido"
+          value={contenido}
+          onChange={(e) => setContenido(e.target.value)}
+          rows={18}
+          readOnly={soloLectura}
+          className="resize-y rounded-lg border border-input bg-transparent px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+      </Campo>
+      <Campo id="fi-notas" etiqueta="Qué cambió en esta versión (opcional)">
+        <Input id="fi-notas" value={notas} onChange={(e) => setNotas(e.target.value)} readOnly={soloLectura} maxLength={300} />
+      </Campo>
+      {guardar.isError && <p className="text-xs text-destructive">{apiErrorMessage(guardar.error, "No se pudo guardar.")}</p>}
+      {aprobar.isError && <p className="text-xs text-destructive">{apiErrorMessage(aprobar.error, "No se pudo aprobar.")}</p>}
+      <div className="flex flex-wrap gap-2">
+        {!soloLectura && (
+          <>
+            <Button size="sm" variant="outline" disabled={ocupado || contenido.trim().length < 200} onClick={() => guardarBorrador()}>
+              {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Guardar borrador
+            </Button>
+            <Button
+              size="sm"
+              disabled={ocupado || contenido.trim().length < 200}
+              onClick={() => guardarBorrador((nuevoId) => aprobar.mutate(nuevoId, { onSuccess: onListo }))}
+            >
+              {aprobar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Aprobar y usar
+            </Button>
+          </>
+        )}
+        <Button size="sm" variant="ghost" onClick={onListo}>
+          {soloLectura ? "Volver" : "Cerrar"}
+        </Button>
+      </div>
+      {!soloLectura && (
+        <p className="text-xs text-muted-foreground">
+          “Aprobar y usar” guarda el texto y lo deja como la ficha que lee el copiloto desde ese momento. Revisá
+          cada precio antes: el copiloto no puede decir uno que no esté escrito acá.
+        </p>
+      )}
+    </div>
+  )
+}
+
+// CRM Tanda 4: cuánto sirve lo que sugiere el copiloto (últimos 30 días).
+function CalidadDelCopiloto() {
+  const { data, isLoading, isError } = useCalidadCopiloto()
+  if (isLoading || isError || !data) return null
+  if (data.sugerencias === 0) return null
+  const por = data.borrador_por_accion
+  const usados = (por.USADO ?? 0) + (por.EDITADO ?? 0)
+  return (
+    <Seccion titulo="Calidad del copiloto" descripcion={`Últimos ${data.dias} días.`}>
+      <ul className="grid gap-1 text-sm sm:grid-cols-2">
+        <li>Sugerencias: {data.sugerencias}</li>
+        <li>Con borrador: {data.con_borrador}</li>
+        <li>Usados tal cual: {por.USADO ?? 0}</li>
+        <li>Usados con cambios: {por.EDITADO ?? 0}</li>
+        <li>Descartados: {por.DESCARTADO ?? 0}</li>
+        <li>Ignorados (se escribió otra cosa): {por.IGNORADO ?? 0}</li>
+        <li>Pendientes: {por.PENDIENTE ?? 0}</li>
+        <li>
+          Datos aceptados: {data.datos_aceptados} de {data.datos_propuestos}
+        </li>
+      </ul>
+      {data.con_borrador > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Se usó el {Math.round((usados / data.con_borrador) * 100)} % de los borradores.
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Gasto del mes: USD {data.gastado_mes_usd} de USD {data.tope_mensual_usd}. Llamadas de hoy: {data.llamadas_hoy} de {data.max_llamadas_dia}.
+      </p>
+    </Seccion>
   )
 }
