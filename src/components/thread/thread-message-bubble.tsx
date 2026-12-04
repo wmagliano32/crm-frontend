@@ -78,10 +78,10 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
                     // no reduce el min-content en contextos flex, así que
                     // una URL sin espacios sigue empujando el ancho del
                     // globo/contenedor aunque visualmente "wrapee" (Bug 2).
-                    "rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere",
-                    !isOut && "rounded-bl-sm bg-muted text-foreground",
-                    isOut && isBot && "rounded-br-sm bg-primary/10 text-foreground",
-                    isOut && !isBot && "rounded-br-sm bg-primary text-primary-foreground"
+                    "aparecer rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap shadow-xs wrap-anywhere",
+                    !isOut && "rounded-bl-sm bg-card text-foreground ring-1 ring-foreground/8",
+                    isOut && isBot && "rounded-br-sm bg-accent text-accent-foreground ring-1 ring-primary/10",
+                    isOut && !isBot && "btn-brand rounded-br-sm text-primary-foreground"
                   )}
                 >
                   <MensajeCitado message={message} sobreColor={isOut && !isBot} />

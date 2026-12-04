@@ -69,13 +69,13 @@ export function LeadRow({
         }
       }}
       className={cn(
-        "flex w-full cursor-pointer items-start gap-3 border-b border-border px-3 py-3 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring",
-        isSelected && "bg-muted"
+        "relative flex w-full cursor-pointer items-start gap-3 border-b border-border/60 px-3 py-3 text-left transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring",
+        isSelected && "bg-accent/70 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
       )}
     >
       <div className="relative shrink-0">
         <div
-          className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-semibold text-white ${stageColorClass(lead.stage)}`}
+          className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-semibold text-white shadow-sm ring-2 ring-card ${stageColorClass(lead.stage)}`}
           aria-hidden
         >
           {initialsFor(name)}

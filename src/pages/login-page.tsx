@@ -36,10 +36,11 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-sm">
+    <div className="flex min-h-dvh items-center justify-center px-4">
+      <Card className="aparecer w-full max-w-sm shadow-lg">
         <CardHeader>
-          <CardTitle className="text-xl">WAM CRM</CardTitle>
+          <span className="btn-brand mb-2 grid size-10 place-items-center rounded-xl text-lg font-bold text-primary-foreground">W</span>
+          <CardTitle className="text-xl tracking-tight">WAM CRM</CardTitle>
           <CardDescription>Ingresá con tu usuario del CRM.</CardDescription>
         </CardHeader>
         <CardContent>

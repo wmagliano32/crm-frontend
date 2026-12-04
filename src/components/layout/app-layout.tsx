@@ -39,11 +39,13 @@ function NavLinks() {
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      "flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium transition-colors",
-      isActive ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"
+      "flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition-all",
+      isActive
+        ? "bg-card text-foreground shadow-sm ring-1 ring-foreground/8"
+        : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
     )
   return (
-    <nav className="flex items-center gap-1">
+    <nav className="flex items-center gap-0.5 rounded-full bg-muted/70 p-0.5">
       <NavLink to="/" end className={linkClass}>
         Bandeja
       </NavLink>
@@ -76,9 +78,12 @@ export function AppLayout() {
 
   return (
     <div className="flex h-dvh flex-col bg-background">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 py-3">
+      <header className="glass sticky top-0 z-30 flex shrink-0 items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5">
         <div className="flex items-center gap-4">
-          <span className="text-sm font-semibold tracking-tight">WAM CRM</span>
+          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <span className="btn-brand grid size-6 place-items-center rounded-md text-[11px] font-bold text-primary-foreground">W</span>
+            WAM CRM
+          </span>
           <NavLinks />
         </div>
         {user && (
