@@ -1,7 +1,9 @@
-import { FileText, Paperclip, Send, X } from "lucide-react"
+import { FileText, Paperclip, Send, Smile, X, Zap } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { RespuestasRapidasDialog } from "@/components/thread/respuestas-rapidas-dialog"
+import { useRespuestasRapidas } from "@/hooks/use-respuestas-rapidas"
 import type { useNow } from "@/hooks/use-now"
 import { useTemplates } from "@/hooks/use-templates"
 import { validateAttachment } from "@/lib/attachment-limits"
@@ -52,6 +54,16 @@ export function ThreadComposer({ lead, now, onSend, onSendAttachment, onSendTemp
 
 const MAX_ADJUNTOS = 10
 
+// CRM Tanda 1b: selector de emojis propio y chico (sin librería): los de uso
+// diario en una atención comercial. El teclado del sistema sigue andando para
+// cualquier otro.
+const EMOJIS = [
+  "😀", "😃", "😄", "😁", "😅", "😂", "🙂", "😉", "😊", "😍", "🥰", "😘", "🤗", "🤔", "😐", "😕",
+  "😢", "😭", "😮", "😱", "😴", "🙄", "😬", "😎", "🙏", "👏", "🙌", "👍", "👎", "👌", "✌️", "🤝",
+  "💪", "👋", "👀", "✅", "❌", "⚠️", "❗", "❓", "💯", "🔥", "⭐", "🎉", "❤️", "💙", "💚", "📅",
+  "⏰", "📞", "📱", "💻", "📧", "📄", "📎", "📊", "💰", "💵", "🧾", "🏢", "🏠", "🔑", "🚀", "☕",
+]
+
 function OpenComposer({
   text,
   setText,
@@ -70,6 +82,34 @@ function OpenComposer({
   const [arrastrando, setArrastrando] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [emojisAbierto, setEmojisAbierto] = useState(false)
+  const [respuestasAbierto, setRespuestasAbierto] = useState(false)
+  const [sugerida, setSugerida] = useState(0)
+  const { data: respuestas } = useRespuestasRapidas()
+
+  // CRM Tanda 1b: escribir "/" al principio muestra las respuestas rápidas que
+  // empiezan con lo escrito; Enter o Tab la inserta (se puede corregir antes de
+  // mandar), Escape la descarta.
+  const busquedaAtajo = /^\/([\w-]*)$/.exec(text)?.[1]?.toLowerCase() ?? null
+  const sugerencias =
+    busquedaAtajo === null ? [] : (respuestas ?? []).filter((r) => r.atajo.startsWith(busquedaAtajo)).slice(0, 8)
+
+  function insertarRespuesta(texto: string) {
+    setText(texto)
+    setSugerida(0)
+    requestAnimationFrame(() => textareaRef.current?.focus())
+  }
+
+  function insertarEmoji(emoji: string) {
+    const campo = textareaRef.current
+    const desde = campo?.selectionStart ?? text.length
+    const hasta = campo?.selectionEnd ?? text.length
+    setText(text.slice(0, desde) + emoji + text.slice(hasta))
+    requestAnimationFrame(() => {
+      campo?.focus()
+      campo?.setSelectionRange(desde + emoji.length, desde + emoji.length)
+    })
+  }
 
   // CRM Tanda 1a: el campo crece con lo que se escribe, hasta ~8 renglones.
   useEffect(() => {
@@ -155,6 +195,49 @@ function OpenComposer({
         </div>
       )}
       {fileError && <p className="px-1 text-[11px] text-destructive">{fileError}</p>}
+      {sugerencias.length > 0 && (
+        <div role="listbox" aria-label="Respuestas rápidas" className="flex flex-col overflow-hidden rounded-lg border border-border bg-popover text-sm shadow-sm">
+          {sugerencias.map((respuesta, i) => (
+            <button
+              key={respuesta.id}
+              type="button"
+              role="option"
+              aria-selected={i === sugerida}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                insertarRespuesta(respuesta.texto)
+              }}
+              className={cn("flex flex-col px-2.5 py-1.5 text-left", i === sugerida ? "bg-muted" : "hover:bg-muted/60")}
+            >
+              <span className="font-mono text-xs font-semibold">/{respuesta.atajo}</span>
+              <span className="truncate text-xs text-muted-foreground">{respuesta.texto}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {busquedaAtajo !== null && respuestas && sugerencias.length === 0 && (
+        <p className="px-1 text-[11px] text-muted-foreground">
+          No hay respuestas rápidas que empiecen con /{busquedaAtajo}.{" "}
+          <button type="button" className="underline" onClick={() => setRespuestasAbierto(true)}>
+            Administrarlas
+          </button>
+        </p>
+      )}
+      {emojisAbierto && (
+        <div className="grid grid-cols-8 gap-0.5 rounded-lg border border-border bg-popover p-1.5 shadow-sm sm:grid-cols-16">
+          {EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="rounded p-1 text-lg leading-none hover:bg-muted"
+              onClick={() => insertarEmoji(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
+      <RespuestasRapidasDialog open={respuestasAbierto} onOpenChange={setRespuestasAbierto} />
       <div className="flex items-end gap-2">
         <input
           ref={fileInputRef}
@@ -175,6 +258,27 @@ function OpenComposer({
         >
           <Paperclip className="h-4 w-4" />
         </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant={emojisAbierto ? "secondary" : "ghost"}
+          aria-label="Emojis"
+          aria-pressed={emojisAbierto}
+          title="Emojis"
+          onClick={() => setEmojisAbierto((abierto) => !abierto)}
+        >
+          <Smile className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label="Respuestas rápidas"
+          title="Respuestas rápidas (también escribiendo /)"
+          onClick={() => setRespuestasAbierto(true)}
+        >
+          <Zap className="h-4 w-4" />
+        </Button>
         <textarea
           ref={textareaRef}
           value={text}
@@ -186,8 +290,27 @@ function OpenComposer({
             agregar(pegados)
           }}
           onKeyDown={(e) => {
+            if (sugerencias.length > 0) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault()
+                const paso = e.key === "ArrowDown" ? 1 : -1
+                setSugerida((i) => (i + paso + sugerencias.length) % sugerencias.length)
+                return
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault()
+                insertarRespuesta(sugerencias[Math.min(sugerida, sugerencias.length - 1)].texto)
+                return
+              }
+              if (e.key === "Escape") {
+                e.preventDefault()
+                setText("")
+                return
+              }
+            }
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault()
+              setEmojisAbierto(false)
               submit()
             }
           }}
