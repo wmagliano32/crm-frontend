@@ -10,6 +10,7 @@ import { SeguimientoPage } from "@/pages/seguimiento-page"
 import { BandejaPage } from "@/pages/bandeja-page"
 import { DemosPage } from "@/pages/demos-page"
 import { EmbudoPage } from "@/pages/embudo-page"
+import { TableroPage } from "@/pages/tablero-page"
 import { LoginPage } from "@/pages/login-page"
 import { RecordatoriosPage } from "@/pages/recordatorios-page"
 
@@ -40,6 +41,7 @@ export default function App() {
                   <Route path="/demos" element={<DemosPage />} />
                   <Route path="/seguimiento" element={<SeguimientoPage />} />
                   <Route path="/recordatorios" element={<RecordatoriosPage />} />
+                  <Route path="/tablero" element={<TableroPage />} />
                   <Route path="/ajustes" element={<AjustesPage />} />
                 </Route>
               </Route>
