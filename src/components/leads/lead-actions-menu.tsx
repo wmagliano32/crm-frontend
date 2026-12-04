@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, CheckCircle2, MoreVertical, RotateCcw, Trash2, UserCheck, UserMinus, XCircle } from "lucide-react"
+import { Archive, ArchiveRestore, CheckCircle2, MoreVertical, Pin, PinOff, RotateCcw, Trash2, UserCheck, UserMinus, XCircle } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,7 +12,7 @@ import { ConvertToClientDialog } from "@/components/leads/convert-to-client-dial
 import { DeleteLeadAlert } from "@/components/leads/delete-lead-alert"
 import { MarkLostDialog } from "@/components/leads/mark-lost-dialog"
 import { RevertToProspectDialog } from "@/components/leads/revert-to-prospect-dialog"
-import { useArchiveLead, useMarkLeadResolved, useReopenLead } from "@/hooks/use-lead-actions"
+import { useArchiveLead, useFijarLead, useMarkLeadResolved, useReopenLead } from "@/hooks/use-lead-actions"
 import { useAuth } from "@/lib/auth-context"
 import type { LeadStage } from "@/lib/types"
 
@@ -32,6 +32,8 @@ interface LeadActionsMenuProps {
   // Para que el diálogo de reversión diga de quién se desvincula.
   usuarioConvertidoNombre?: string | null
   usuarioConvertidoOrganizacion?: string | null
+  // CRM Tanda 1b: fijado arriba por el usuario actual (cada uno los suyos).
+  fijado?: boolean
   // Fase 2.8: eliminar saca al lead de todos lados — si el menú vive en
   // la cabecera del hilo abierto, hay que salir de ahí después.
   onDeleted?: () => void
@@ -50,8 +52,10 @@ export function LeadActionsMenu({
   esCliente,
   usuarioConvertidoNombre = null,
   usuarioConvertidoOrganizacion = null,
+  fijado = false,
   onDeleted,
 }: LeadActionsMenuProps) {
+  const fijarMutation = useFijarLead(leadId)
   const { user } = useAuth()
   const isAdmin = user?.crm_rol === "ADMIN_CRM"
   const archiveMutation = useArchiveLead(leadId)
@@ -77,6 +81,10 @@ export function LeadActionsMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+          <DropdownMenuItem onSelect={() => fijarMutation.mutate(!fijado)} disabled={fijarMutation.isPending}>
+            {fijado ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+            {fijado ? "Desfijar" : "Fijar arriba"}
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => archiveMutation.mutate(!isArchived)} disabled={archiveMutation.isPending}>
             {isArchived ? <ArchiveRestore /> : <Archive />}
             {isArchived ? "Desarchivar" : "Archivar"}

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { assignLead, unassignLead } from "@/lib/conversations-api"
 import {
+  fijarLead,
   addLeadEtiqueta,
   archiveLead,
   convertLeadToClient,
@@ -93,6 +94,15 @@ export function useUpdateLead(leadId: number) {
 // viceversa al desarchivar) — invalidar TODOS los scopes de la lista,
 // no solo el actual, para que el contador de la tab de al lado también
 // quede correcto sin esperar un refetch manual.
+// CRM Tanda 1b: fijar arriba / desfijar (cada uno los suyos).
+export function useFijarLead(leadId: number) {
+  const invalidate = useInvalidateLead(leadId)
+  return useMutation({
+    mutationFn: (fijar: boolean) => fijarLead(leadId, fijar),
+    onSuccess: invalidate,
+  })
+}
+
 export function useArchiveLead(leadId: number) {
   const invalidate = useInvalidateLead(leadId)
   return useMutation({

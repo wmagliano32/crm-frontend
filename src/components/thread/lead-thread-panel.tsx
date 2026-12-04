@@ -1,5 +1,6 @@
 import { ArrowDown, ChevronUp, Loader2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { BuscarEnChat } from "@/components/thread/buscar-en-chat"
 import { ThreadMessageRun } from "@/components/thread/thread-message-bubble"
 import { ThreadComposer } from "@/components/thread/thread-composer"
 import { ThreadHeader } from "@/components/thread/thread-header"
@@ -118,6 +119,8 @@ export function LeadThreadPanel({ leadId, onBack }: { leadId: number; onBack: ()
   // no solo cuando llegan mensajes -- volver al final de un hilo largo
   // sin tener que arrastrar el scroll a mano.
   const [atBottom, setAtBottom] = useState(true)
+  // CRM Tanda 1b: buscar dentro del chat.
+  const [buscando, setBuscando] = useState(false)
 
   // Fase 2.11, Paso 0 aprobado: inmediato al abrir el hilo, sin retardo
   // — este componente ya se remonta por lead (key={selectedLeadId} en
@@ -226,7 +229,8 @@ export function LeadThreadPanel({ leadId, onBack }: { leadId: number; onBack: ()
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ThreadHeader leadId={leadId} onBack={onBack} />
+      <ThreadHeader leadId={leadId} onBack={onBack} onBuscar={() => setBuscando((b) => !b)} />
+      {buscando && <BuscarEnChat leadId={leadId} onCerrar={() => setBuscando(false)} />}
       <LeadNotesPanel leadId={leadId} />
       {/* Fase 3.8: al lado de las notas, mismo carácter (cosas internas de
           este lead) y misma franja colapsable. Necesita el lead entero, no

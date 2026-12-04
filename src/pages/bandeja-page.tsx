@@ -16,8 +16,12 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useAllScopeLeads, useArchivedScopeLeads, useDefaultScopeLeads } from "@/hooks/use-leads"
 import { useResizableWidth } from "@/hooks/use-resizable-width"
 import { useAuth } from "@/lib/auth-context"
-import { displayNameFor } from "@/lib/lead-format"
-import type { Lead } from "@/lib/types"
+import { ALL_ETIQUETAS, displayNameFor, etiquetaLabel, stageLabel } from "@/lib/lead-format"
+import type { EtiquetaSeguimiento, Lead, LeadStage } from "@/lib/types"
+
+const ETAPAS: LeadStage[] = ["NEW", "QUALIFY", "PITCH", "SCHEDULING", "BOOKED", "HANDOFF", "OPTED_OUT", "CLOSED"]
+// Las que pone una persona y además las dos que pone el sistema solo.
+const ETIQUETAS_FILTRO: EtiquetaSeguimiento[] = [...ALL_ETIQUETAS, "TELEFONO_COMPARTIDO", "REVISAR_CLIENTE"]
 import { cn } from "@/lib/utils"
 
 // "Pendientes" (Fase 2.1, criterio revisado): leads vivos que nadie tomó,
@@ -113,7 +117,19 @@ export function BandejaPage() {
   const todos = segmentAllLeads
   const archivados = segmentArchivedLeads
 
-  const rows = tab === "pendientes" ? pendientes : tab === "mios" ? mios : tab === "archivados" ? archivados : todos
+  // CRM Tanda 1b: filtros por etapa y por etiqueta (sobre la pestaña activa) y
+  // los fijados arriba, como en WhatsApp (cada uno fija los suyos).
+  const [filtroEtapa, setFiltroEtapa] = useState<LeadStage | "">("")
+  const [filtroEtiqueta, setFiltroEtiqueta] = useState<EtiquetaSeguimiento | "">("")
+  const baseRows = tab === "pendientes" ? pendientes : tab === "mios" ? mios : tab === "archivados" ? archivados : todos
+  const rows = useMemo(() => {
+    const filtradas = baseRows.filter(
+      (lead) =>
+        (!filtroEtapa || lead.stage === filtroEtapa) &&
+        (!filtroEtiqueta || (lead.etiquetas_seguimiento ?? []).includes(filtroEtiqueta))
+    )
+    return [...filtradas.filter((lead) => lead.fijado), ...filtradas.filter((lead) => !lead.fijado)]
+  }, [baseRows, filtroEtapa, filtroEtiqueta])
   const activeQueryResult = tab === "todos" ? allScope : tab === "archivados" ? archivedScope : defaultScope
 
   const counts = {
@@ -186,7 +202,7 @@ export function BandejaPage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por nombre o teléfono…"
+              placeholder="Buscar nombre, teléfono o mensaje…"
               className="pl-8"
             />
           </div>
@@ -194,6 +210,34 @@ export function BandejaPage() {
 
         <div className="shrink-0 border-b border-border p-2">
           <LeadsTabs value={tab} onChange={setTab} counts={counts} />
+          <div className="mt-2 flex gap-2">
+            <select
+              value={filtroEtapa}
+              onChange={(e) => setFiltroEtapa(e.target.value as LeadStage | "")}
+              aria-label="Filtrar por etapa"
+              className="h-7 min-w-0 flex-1 rounded-md border border-input bg-transparent px-1.5 text-xs"
+            >
+              <option value="">Todas las etapas</option>
+              {ETAPAS.map((etapa) => (
+                <option key={etapa} value={etapa}>
+                  {stageLabel(etapa)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filtroEtiqueta}
+              onChange={(e) => setFiltroEtiqueta(e.target.value as EtiquetaSeguimiento | "")}
+              aria-label="Filtrar por etiqueta"
+              className="h-7 min-w-0 flex-1 rounded-md border border-input bg-transparent px-1.5 text-xs"
+            >
+              <option value="">Todas las etiquetas</option>
+              {ETIQUETAS_FILTRO.map((etiqueta) => (
+                <option key={etiqueta} value={etiqueta}>
+                  {etiquetaLabel(etiqueta)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">

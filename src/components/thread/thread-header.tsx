@@ -1,4 +1,4 @@
-import { ArrowLeft, Bot, Info, Plus, X } from "lucide-react"
+import { ArrowLeft, Bot, Info, Plus, Search, X } from "lucide-react"
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
@@ -15,7 +15,7 @@ import type { EtiquetaSeguimiento } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { computeWindowStatus } from "@/lib/window-format"
 
-export function ThreadHeader({ leadId, onBack }: { leadId: number; onBack: () => void }) {
+export function ThreadHeader({ leadId, onBack, onBuscar }: { leadId: number; onBack: () => void; onBuscar?: () => void }) {
   const { data: lead } = useLead(leadId)
   const { data: empleados } = useEmpleados()
   const assignMutation = useAssignConversation(leadId)
@@ -72,6 +72,11 @@ export function ThreadHeader({ leadId, onBack }: { leadId: number; onBack: () =>
             {stageLabel(lead.stage)}
           </Badge>
         )}
+        {onBuscar && (
+          <Button variant="ghost" size="icon" className="shrink-0" onClick={onBuscar} aria-label="Buscar en este chat">
+            <Search className="h-4 w-4" />
+          </Button>
+        )}
         <Button
           variant={fichaOpen ? "secondary" : "ghost"}
           size="icon"
@@ -93,6 +98,7 @@ export function ThreadHeader({ leadId, onBack }: { leadId: number; onBack: () =>
             esCliente={lead.es_cliente}
             usuarioConvertidoNombre={lead.usuario_convertido_nombre}
             usuarioConvertidoOrganizacion={lead.usuario_convertido_organizacion}
+            fijado={lead.fijado}
             onDeleted={onBack}
           />
         )}

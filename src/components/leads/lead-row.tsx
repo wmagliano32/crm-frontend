@@ -1,4 +1,4 @@
-import { BadgeCheck, StickyNote, UserRoundX } from "lucide-react"
+import { BadgeCheck, Pin, StickyNote, UserRoundX } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { LeadActionsMenu } from "@/components/leads/lead-actions-menu"
 import {
@@ -120,6 +120,7 @@ export function LeadRow({
               esta (leído sin responder, o no leído pero ya resuelto). */}
           <p className={cn("truncate text-sm", lead.unread ? "font-bold" : "font-medium")}>{name}</p>
           <div className="flex shrink-0 items-center gap-1.5">
+            {lead.fijado && <Pin className="h-3 w-3 -rotate-45 text-muted-foreground" aria-label="Fijado arriba" />}
             {/* CRM Tanda 1a: la hora es la del último mensaje (como WhatsApp, y
                 coincide con el orden de la lista). El COLOR sigue midiendo
                 cuánto hace que no habla el contacto (last_inbound_at): si el
@@ -221,6 +222,7 @@ export function LeadRow({
           esCliente={lead.es_cliente}
           usuarioConvertidoNombre={lead.usuario_convertido_nombre}
           usuarioConvertidoOrganizacion={lead.usuario_convertido_organizacion}
+          fijado={lead.fijado}
         />
       </div>
     </div>

@@ -129,6 +129,8 @@ export interface Lead {
   // viejos, sin autor). null si el lead no tiene mensajes.
   last_message_author: string | null
   last_message_attachment_type: string | null
+  // CRM Tanda 1b: fijado arriba por el usuario actual.
+  fijado: boolean
   current_conversation_id: number | null
   // FK a User (no a UsuarioCRM) — ver sales_ai/views.py LeadViewSet.get_queryset.
   assigned_to_id: number | null

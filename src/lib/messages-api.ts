@@ -9,6 +9,12 @@ export interface FetchLeadMessagesParams {
   limit?: number
 }
 
+// CRM Tanda 1b: mensajes del chat que tienen el texto (hasta 50, del más nuevo
+// al más viejo).
+export function searchLeadMessages(leadId: number, q: string): Promise<MessageThreadPage> {
+  return apiFetch<MessageThreadPage>(`/api/sales/leads/${leadId}/messages/?q=${encodeURIComponent(q)}`)
+}
+
 export function fetchLeadMessages(leadId: number, params: FetchLeadMessagesParams = {}): Promise<MessageThreadPage> {
   const search = new URLSearchParams()
   if (params.before) search.set("before", params.before)

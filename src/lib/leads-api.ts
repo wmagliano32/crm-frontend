@@ -52,6 +52,11 @@ export function removeLeadEtiqueta(leadId: number, etiqueta: EtiquetaSeguimiento
   return apiFetch(`/api/sales/leads/${leadId}/etiquetas/`, { method: "POST", body: { remove: etiqueta } })
 }
 
+// CRM Tanda 1b: fijar arriba (cada uno los suyos).
+export function fijarLead(leadId: number, fijar: boolean): Promise<{ ok: boolean; fijado: boolean }> {
+  return apiFetch(`/api/sales/leads/${leadId}/fijar/`, { method: fijar ? "POST" : "DELETE" })
+}
+
 export function handoffLead(leadId: number): Promise<{ ok: boolean }> {
   return apiFetch(`/api/sales/leads/${leadId}/handoff/`, { method: "POST" })
 }
