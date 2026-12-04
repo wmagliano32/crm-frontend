@@ -1,13 +1,13 @@
-import { FileText, Loader2, Paperclip, Send, X } from "lucide-react"
+import { FileText, Paperclip, Send, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { useHandoffLead } from "@/hooks/use-lead-actions"
 import type { useNow } from "@/hooks/use-now"
 import { useTemplates } from "@/hooks/use-templates"
 import { validateAttachment } from "@/lib/attachment-limits"
 import { formatFileSize } from "@/lib/thread-format"
 import type { Lead, SalesTemplate } from "@/lib/types"
+import { cn } from "@/lib/utils"
 import { computeWindowStatus } from "@/lib/window-format"
 
 interface ThreadComposerProps {
@@ -22,20 +22,35 @@ export function ThreadComposer({ lead, now, onSend, onSendAttachment, onSendTemp
   const [text, setText] = useState("")
   const windowStatus = computeWindowStatus(lead.last_inbound_at, now)
 
+  // CRM Tanda 1a: ya no hace falta "Pasar a HANDOFF" (mismo cambio en
+  // _lead_allows_manual_attachment del backend). Con la ventana abierta se
+  // escribe y se adjunta en cualquier conversación; cerrada, se elige la
+  // plantilla ahí mismo. Lo único que frena es la baja: el contacto pidió no
+  // recibir mensajes y el backend rechaza adjuntos y plantillas.
+  const pidioLaBaja = lead.stage === "OPTED_OUT" || Boolean(lead.opted_out_at)
   if (windowStatus.isOpen) {
-    // Fase 2.10, Paso 0 (aprobado): mismo gate que
-    // _lead_allows_manual_attachment en el backend (sales_ai/views.py) —
-    // HANDOFF o cliente ya convertido. No tiene nada que ver con
-    // windowStatus (eso es la ventana de 24h de WhatsApp, un gate
-    // distinto que ya decide si esta rama se muestra o no).
-    const canAttach = lead.stage === "HANDOFF" || lead.es_cliente
-    return <OpenComposer text={text} setText={setText} onSend={onSend} onSendAttachment={onSendAttachment} canAttach={canAttach} />
+    return (
+      <OpenComposer
+        text={text}
+        setText={setText}
+        onSend={onSend}
+        onSendAttachment={onSendAttachment}
+        canAttach={!pidioLaBaja}
+      />
+    )
   }
-  if (lead.stage === "HANDOFF") {
-    return <TemplateComposer lead={lead} windowLabel={windowStatus.label} onSendTemplate={onSendTemplate} />
+  if (pidioLaBaja) {
+    return (
+      <div className="shrink-0 border-t border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+        <span className="font-medium text-foreground">{windowStatus.label}.</span> Este contacto pidió no recibir más
+        mensajes: solo se le puede contestar si vuelve a escribir.
+      </div>
+    )
   }
-  return <HandoffPrompt leadId={lead.id} windowLabel={windowStatus.label} />
+  return <TemplateComposer lead={lead} windowLabel={windowStatus.label} onSendTemplate={onSendTemplate} />
 }
+
+const MAX_ADJUNTOS = 10
 
 function OpenComposer({
   text,
@@ -50,50 +65,56 @@ function OpenComposer({
   onSendAttachment: (text: string, file: File) => void
   canAttach: boolean
 }) {
-  const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [fileError, setFileError] = useState<string | null>(null)
+  const [arrastrando, setArrastrando] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  // Preview de imagen ANTES de subir, con opción de quitarlo (pedido
-  // explícito) — object URL local, nunca pega al backend hasta el submit.
-  // createObjectURL es sincrónico: se deriva en render (useMemo), el
-  // efecto solo libera el URL anterior — no dispara un re-render.
-  const previewUrl = useMemo(
-    () => (file && file.type.startsWith("image/") ? URL.createObjectURL(file) : null),
-    [file]
-  )
+  // CRM Tanda 1a: el campo crece con lo que se escribe, hasta ~8 renglones.
   useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl)
-    }
-  }, [previewUrl])
+    const campo = textareaRef.current
+    if (!campo) return
+    campo.style.height = "auto"
+    campo.style.height = `${Math.min(campo.scrollHeight, 160)}px`
+  }, [text])
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const picked = e.target.files?.[0] ?? null
-    e.target.value = "" // permite re-elegir el mismo archivo después de sacarlo
-    if (!picked) return
-    // Validación en el cliente ANTES de subir (pedido explícito): mismos
-    // límites por categoría que el backend (Frente 3), el error se ve acá
-    // mismo, no después de esperar una subida que iba a fallar.
-    const error = validateAttachment(picked)
-    if (error) {
-      setFileError(error)
-      setFile(null)
-      return
+  // CRM Tanda 1a: varios adjuntos a la vez, eligiéndolos, pegándolos (Cmd+V)
+  // o arrastrándolos. Cada uno se valida ANTES de subir con los mismos
+  // límites que el backend; los que no pasan se informan y no se agregan.
+  function agregar(nuevos: File[]) {
+    if (!canAttach || nuevos.length === 0) return
+    const errores: string[] = []
+    const validos: File[] = []
+    for (const archivo of nuevos) {
+      const error = validateAttachment(archivo)
+      if (error) errores.push(`${archivo.name}: ${error}`)
+      else validos.push(archivo)
     }
-    setFileError(null)
-    setFile(picked)
+    setFiles((prev) => {
+      const juntos = [...prev, ...validos]
+      if (juntos.length > MAX_ADJUNTOS) errores.push(`Hasta ${MAX_ADJUNTOS} adjuntos por vez.`)
+      return juntos.slice(0, MAX_ADJUNTOS)
+    })
+    setFileError(errores.length ? errores.join(" ") : null)
   }
 
-  function removeFile() {
-    setFile(null)
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const elegidos = Array.from(e.target.files ?? [])
+    e.target.value = "" // permite re-elegir el mismo archivo después de sacarlo
+    agregar(elegidos)
+  }
+
+  function quitar(indice: number) {
+    setFiles((prev) => prev.filter((_, i) => i !== indice))
     setFileError(null)
   }
 
   function submit() {
-    if (file) {
-      onSendAttachment(text, file)
-      setFile(null)
+    if (files.length > 0) {
+      // El texto va con el primero, como un epígrafe; el resto sale solo.
+      files.forEach((archivo, i) => onSendAttachment(i === 0 ? text : "", archivo))
+      setFiles([])
       setText("")
       return
     }
@@ -103,59 +124,78 @@ function OpenComposer({
   }
 
   return (
-    <div className="flex shrink-0 flex-col gap-1.5 border-t border-border p-2.5">
+    <div
+      className={cn(
+        "flex shrink-0 flex-col gap-1.5 border-t border-border p-2.5",
+        arrastrando && "bg-primary/5 ring-2 ring-primary/40 ring-inset"
+      )}
+      onDragOver={(e) => {
+        if (!canAttach || !e.dataTransfer.types.includes("Files")) return
+        e.preventDefault()
+        setArrastrando(true)
+      }}
+      onDragLeave={() => setArrastrando(false)}
+      onDrop={(e) => {
+        if (!canAttach) return
+        e.preventDefault()
+        setArrastrando(false)
+        agregar(Array.from(e.dataTransfer.files))
+      }}
+    >
       {!canAttach && (
         <p className="px-1 text-[11px] text-muted-foreground">
-          Los adjuntos solo se pueden mandar en HANDOFF o a clientes ya convertidos.
+          Este contacto pidió no recibir más mensajes: no se le pueden mandar adjuntos.
         </p>
       )}
-      {file && (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5 text-xs">
-          {previewUrl ? (
-            <img src={previewUrl} alt={file.name} className="h-8 w-8 shrink-0 rounded object-cover" />
-          ) : (
-            <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-          )}
-          <span className="min-w-0 flex-1 truncate">{file.name}</span>
-          <span className="shrink-0 text-muted-foreground">{formatFileSize(file.size)}</span>
-          <button
-            type="button"
-            onClick={removeFile}
-            aria-label="Quitar adjunto"
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+      {files.length > 0 && (
+        <div className="flex flex-col gap-1">
+          {files.map((archivo, i) => (
+            <AdjuntoElegido key={`${archivo.name}-${i}`} file={archivo} onQuitar={() => quitar(i)} />
+          ))}
         </div>
       )}
       {fileError && <p className="px-1 text-[11px] text-destructive">{fileError}</p>}
       <div className="flex items-end gap-2">
-        <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} disabled={!canAttach} />
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={handleFileChange}
+          disabled={!canAttach}
+        />
         <Button
           type="button"
           size="icon"
           variant="ghost"
-          aria-label="Adjuntar archivo"
-          title={canAttach ? "Adjuntar archivo" : "Los adjuntos solo se pueden mandar en HANDOFF o a clientes ya convertidos."}
+          aria-label="Adjuntar archivos"
+          title={canAttach ? "Adjuntar archivos (también podés pegarlos o arrastrarlos)" : "Este contacto pidió no recibir más mensajes."}
           disabled={!canAttach}
           onClick={() => fileInputRef.current?.click()}
         >
           <Paperclip className="h-4 w-4" />
         </Button>
         <textarea
+          ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const pegados = Array.from(e.clipboardData.files)
+            if (pegados.length === 0) return
+            e.preventDefault()
+            agregar(pegados)
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault()
               submit()
             }
           }}
-          placeholder="Escribí un mensaje…"
+          placeholder={files.length > 0 ? "Agregá un texto (opcional)…" : "Escribí un mensaje…"}
           rows={1}
-          className="max-h-32 min-h-8 flex-1 resize-none rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="min-h-8 flex-1 resize-none overflow-y-auto rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
-        <Button size="icon" onClick={submit} disabled={!text.trim() && !file} aria-label="Enviar">
+        <Button size="icon" onClick={submit} disabled={!text.trim() && files.length === 0} aria-label="Enviar">
           <Send className="h-4 w-4" />
         </Button>
       </div>
@@ -163,30 +203,33 @@ function OpenComposer({
   )
 }
 
-// Ventana cerrada y lead sin HANDOFF: no hay NINGUNA vía de envío (ni
-// texto libre ni plantilla — send-template exige stage HANDOFF, ver Paso
-// 0). Dejarlo en un campo deshabilitado sin explicación es la razón
-// número uno por la que se abandonan estas bandejas (pedido explícito).
-function HandoffPrompt({ leadId, windowLabel }: { leadId: number; windowLabel: string }) {
-  const handoffMutation = useHandoffLead(leadId)
+// Vista previa de un adjunto antes de mandarlo (foto en miniatura o ícono),
+// con opción de quitarlo. El object URL es local y se libera al desmontar.
+function AdjuntoElegido({ file, onQuitar }: { file: File; onQuitar: () => void }) {
+  const previewUrl = useMemo(() => (file.type.startsWith("image/") ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/40 p-3 text-sm">
-      <p className="text-muted-foreground">
-        <span className="font-medium text-foreground">{windowLabel}.</span> Para reabrir el contacto, pasá el lead a
-        HANDOFF y enviá una plantilla.
-      </p>
-      <Button
-        size="sm"
-        variant="outline"
-        className="self-start"
-        onClick={() => handoffMutation.mutate()}
-        disabled={handoffMutation.isPending}
+    <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5 text-xs">
+      {previewUrl ? (
+        <img src={previewUrl} alt={file.name} className="h-8 w-8 shrink-0 rounded object-cover" />
+      ) : (
+        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+      )}
+      <span className="min-w-0 flex-1 truncate">{file.name}</span>
+      <span className="shrink-0 text-muted-foreground">{formatFileSize(file.size)}</span>
+      <button
+        type="button"
+        onClick={onQuitar}
+        aria-label={`Quitar ${file.name}`}
+        className="shrink-0 text-muted-foreground hover:text-foreground"
       >
-        {handoffMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-        Pasar a HANDOFF
-      </Button>
-      {handoffMutation.isError && <p className="text-xs text-destructive">No se pudo cambiar el stage. Reintentá.</p>}
+        <X className="h-3.5 w-3.5" />
+      </button>
     </div>
   )
 }
