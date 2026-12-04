@@ -1,5 +1,7 @@
-import { FileText, Paperclip } from "lucide-react"
-import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Download, FileText, Paperclip } from "lucide-react"
+import { useRef, useState } from "react"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { formatFileSize } from "@/lib/thread-format"
 import type { MessageAttachment } from "@/lib/types"
 
@@ -22,19 +24,103 @@ function GenericAttachment({ attachment, Icon }: { attachment: MessageAttachment
   )
 }
 
-function ImageAttachment({ attachment }: { attachment: MessageAttachment }) {
+// CRM Tanda 1b: el enlace firmado de cada archivo vence a las 24 hs. Con el
+// hilo abierto mucho tiempo una foto podía romperse: ahora, la primera vez que
+// falla, se pide el hilo de nuevo (trae enlaces nuevos) y recién si vuelve a
+// fallar se muestra como archivo.
+const refrescados = new Set<number>()
+
+function useEnlaceVencido(attachment: MessageAttachment) {
+  const queryClient = useQueryClient()
   const [broken, setBroken] = useState(false)
+  function alFallar() {
+    if (!refrescados.has(attachment.id)) {
+      refrescados.add(attachment.id)
+      queryClient.invalidateQueries({ queryKey: ["lead-thread"] })
+      return
+    }
+    setBroken(true)
+  }
+  return { broken, alFallar }
+}
+
+// CRM Tanda 1b: visor propio (antes abría la foto en otra pestaña).
+function ImageAttachment({ attachment }: { attachment: MessageAttachment }) {
+  const { broken, alFallar } = useEnlaceVencido(attachment)
+  const [abierta, setAbierta] = useState(false)
   if (broken) return <GenericAttachment attachment={attachment} Icon={Paperclip} />
+  const nombre = attachment.file_name || "Imagen adjunta"
   return (
-    <a href={attachment.download_url} target="_blank" rel="noreferrer" className="block min-w-0 max-w-full">
-      <img
-        src={attachment.download_url}
-        alt={attachment.file_name || "Imagen adjunta"}
-        loading="lazy"
-        onError={() => setBroken(true)}
-        className="max-h-64 w-auto max-w-full rounded-lg object-cover"
-      />
-    </a>
+    <>
+      <button type="button" onClick={() => setAbierta(true)} className="block min-w-0 max-w-full cursor-zoom-in">
+        <img
+          src={attachment.download_url}
+          alt={nombre}
+          loading="lazy"
+          onError={alFallar}
+          className="max-h-64 w-auto max-w-full rounded-lg object-cover"
+        />
+      </button>
+      <Dialog open={abierta} onOpenChange={setAbierta}>
+        <DialogContent className="flex max-h-[95dvh] max-w-[95vw] flex-col items-center gap-2 p-2 sm:max-w-[90vw]">
+          <DialogTitle className="sr-only">{nombre}</DialogTitle>
+          <DialogDescription className="sr-only">Foto en tamaño completo</DialogDescription>
+          <img src={attachment.download_url} alt={nombre} className="max-h-[82dvh] max-w-full object-contain" />
+          <a
+            href={attachment.download_url}
+            download={attachment.file_name || undefined}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1.5 text-sm text-primary underline"
+          >
+            <Download className="h-4 w-4" />
+            Descargar
+          </a>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+const VELOCIDADES = [1, 1.5, 2] as const
+
+// CRM Tanda 1b: audio con velocidad 1x / 1,5x / 2x, como WhatsApp.
+function AudioAttachment({ attachment, contentType }: { attachment: MessageAttachment; contentType: string }) {
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const [velocidad, setVelocidad] = useState<(typeof VELOCIDADES)[number]>(1)
+  const { broken, alFallar } = useEnlaceVencido(attachment)
+  if (broken) return <GenericAttachment attachment={attachment} Icon={Paperclip} />
+
+  function cambiarVelocidad() {
+    const siguiente = VELOCIDADES[(VELOCIDADES.indexOf(velocidad) + 1) % VELOCIDADES.length]
+    setVelocidad(siguiente)
+    if (audioRef.current) audioRef.current.playbackRate = siguiente
+  }
+
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <audio
+        ref={audioRef}
+        controls
+        preload="metadata"
+        className="w-full min-w-0 max-w-full"
+        onError={alFallar}
+        onPlay={(e) => {
+          e.currentTarget.playbackRate = velocidad
+        }}
+      >
+        <source src={attachment.download_url} type={contentType} />
+      </audio>
+      <button
+        type="button"
+        onClick={cambiarVelocidad}
+        className="shrink-0 rounded-full border border-current/30 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums"
+        title="Velocidad de reproducción"
+      >
+        {String(velocidad).replace(".", ",")}x
+      </button>
+    </div>
   )
 }
 
@@ -55,12 +141,7 @@ export function ThreadAttachmentPreview({ attachment }: { attachment: MessageAtt
   }
 
   if (contentType.startsWith("audio/")) {
-    return (
-      // eslint-disable-next-line jsx-a11y/media-has-caption
-      <audio controls preload="metadata" className="w-full min-w-0 max-w-full">
-        <source src={attachment.download_url} type={contentType} />
-      </audio>
-    )
+    return <AudioAttachment attachment={attachment} contentType={contentType} />
   }
 
   const Icon = contentType === "application/pdf" ? FileText : Paperclip
