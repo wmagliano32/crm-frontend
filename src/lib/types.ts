@@ -231,6 +231,30 @@ export interface ThreadMessage {
   attachments: MessageAttachment[]
   created_at: string
   conversacion_eliminada: boolean
+  // CRM Tanda 1b: el mensaje que el contacto citó al responder (null si no
+  // citó nada o si el citado no está en nuestra base).
+  cita?: { id: number; text: string; direction: MessageDirection } | null
+}
+
+// CRM Tanda 1b: datos extra que el backend guarda en payload de un entrante.
+export interface UbicacionEntrante {
+  latitud: string
+  longitud: string
+  direccion: string
+  nombre: string
+}
+
+export interface ContactoEntrante {
+  nombre: string
+  telefonos: string[]
+}
+
+export interface RespuestaRapida {
+  id: number
+  atajo: string
+  texto: string
+  modificado_por_nombre: string
+  updated_at: string
 }
 
 export interface MessageThreadPage {

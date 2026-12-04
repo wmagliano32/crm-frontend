@@ -1,6 +1,7 @@
 import { Bot, Check, CheckCheck, Clock3, Loader2, TriangleAlert } from "lucide-react"
 import { useMemo } from "react"
 import { ThreadAttachmentPreview } from "@/components/thread/thread-attachment-preview"
+import { ExtrasDelMensaje, MensajeCitado } from "@/components/thread/thread-message-extras"
 import { Button } from "@/components/ui/button"
 import { useRetryMessage } from "@/hooks/use-retry-message"
 import { deliveryStatusLabel, formatMessageTime, isHumanOutbound } from "@/lib/thread-format"
@@ -65,7 +66,11 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
           return (
             <div key={group[0].id} className="flex flex-col gap-0.5">
               {group.map((message) => (
-                <div key={message.id} className={cn("flex flex-col gap-0.5", isOut ? "items-end" : "items-start")}>
+                <div
+                  key={message.id}
+                  id={`msg-${message.id}`}
+                  className={cn("flex scroll-mt-16 flex-col gap-0.5", isOut ? "items-end" : "items-start")}
+                >
                 <div
                   className={cn(
                     // wrap-anywhere (overflow-wrap:anywhere), no solo
@@ -79,6 +84,7 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
                     isOut && !isBot && "rounded-br-sm bg-primary text-primary-foreground"
                   )}
                 >
+                  <MensajeCitado message={message} sobreColor={isOut && !isBot} />
                   {message.text}
                   {isOut && message.delivery_status && message.delivery_status !== "failed" && (
                     <span className="float-right ml-2 mt-1 translate-y-0.5" title={deliveryStatusLabel(message.delivery_status)}>
@@ -92,6 +98,7 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
                       ))}
                     </div>
                   )}
+                  <ExtrasDelMensaje message={message} />
                 </div>
                 {/* CRM Tanda 0: el fallido se muestra en CADA mensaje (no solo
                     en el último del minuto), con el motivo y el reintento del
