@@ -39,6 +39,19 @@ export function attachmentPreviewLabel(contentType: string | null): string {
   return "📄 Documento"
 }
 
+// CRM Tanda 1a: vista previa como WhatsApp, con quién escribió lo último
+// delante ("Bot: …", "Ana: …"); lo del contacto va sin prefijo.
+export function lastMessagePreview(lead: {
+  last_message_text: string | null
+  last_message_author: string | null
+  last_message_attachment_type: string | null
+}): { prefijo: string | null; texto: string } | null {
+  if (!lead.last_message_author) return null
+  const texto = (lead.last_message_text ?? "").trim() || attachmentPreviewLabel(lead.last_message_attachment_type)
+  if (lead.last_message_author === "contacto") return { prefijo: null, texto }
+  return { prefijo: lead.last_message_author === "bot" ? "Bot" : lead.last_message_author, texto }
+}
+
 export function initialsFor(name: string): string {
   const trimmed = name.trim()
   if (!trimmed) return "?"

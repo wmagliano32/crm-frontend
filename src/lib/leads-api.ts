@@ -8,12 +8,29 @@ export interface FetchLeadsParams {
   q?: string
 }
 
-export function fetchLeads(params: FetchLeadsParams = {}): Promise<PaginatedResponse<Lead>> {
+// CRM Tanda 1a: sigue las páginas hasta el final. Antes se pedía una sola
+// página de 250 y lo que quedaba afuera no se veía. Las pestañas y los
+// contadores se calculan acá sobre la lista entera (Pendientes, Míos,
+// segmentos), así que hace falta tenerla completa; con unos cientos de leads
+// son pocas páginas.
+const MAX_PAGINAS = 40
+
+export async function fetchLeads(params: FetchLeadsParams = {}): Promise<PaginatedResponse<Lead>> {
   const search = new URLSearchParams()
   if (params.scope) search.set("scope", params.scope)
   if (params.q) search.set("q", params.q)
-  const qs = search.toString()
-  return apiFetch<PaginatedResponse<Lead>>(`/api/sales/leads/${qs ? `?${qs}` : ""}`)
+  const results: Lead[] = []
+  let primera: PaginatedResponse<Lead> | null = null
+  for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
+    const pedido = new URLSearchParams(search)
+    if (pagina > 1) pedido.set("page", String(pagina))
+    const qs = pedido.toString()
+    const respuesta = await apiFetch<PaginatedResponse<Lead>>(`/api/sales/leads/${qs ? `?${qs}` : ""}`)
+    primera ??= respuesta
+    results.push(...respuesta.results)
+    if (!respuesta.next) break
+  }
+  return { count: primera?.count ?? results.length, next: null, previous: null, results }
 }
 
 export function fetchLead(id: number): Promise<Lead> {

@@ -29,7 +29,8 @@ function isPendiente(lead: Lead): boolean {
 }
 
 // Fase 3.4, diseño aprobado: recency-first en los dos segmentos, todas las
-// tabs -- el backend ya ordena por -last_inbound_at con nulls last
+// tabs -- el backend ya ordena por el último mensaje (CRM Tanda 1a; antes
+// -last_inbound_at) con nulls last
 // (LeadViewSet.get_queryset), así que filter() por segmento preserva ese
 // orden para el bucket "escribió" sin necesidad de reordenarlo acá.
 // Lo único que queda del lado del cliente es la posición de "nunca

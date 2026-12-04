@@ -124,6 +124,11 @@ export interface Lead {
   last_inbound_attachment_type: string | null
   last_message_direction: "IN" | "OUT" | null
   last_message_at: string | null
+  // CRM Tanda 1a: quién escribió el último mensaje, para la vista previa como
+  // WhatsApp: "contacto", "bot", o el nombre del empleado ("Equipo" en los
+  // viejos, sin autor). null si el lead no tiene mensajes.
+  last_message_author: string | null
+  last_message_attachment_type: string | null
   current_conversation_id: number | null
   // FK a User (no a UsuarioCRM) — ver sales_ai/views.py LeadViewSet.get_queryset.
   assigned_to_id: number | null

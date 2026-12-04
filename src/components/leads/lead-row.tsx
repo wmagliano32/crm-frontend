@@ -8,6 +8,7 @@ import {
   etiquetaLabel,
   formatRelativeTime,
   initialsFor,
+  lastMessagePreview,
   motivoPerdidaLabel,
   stageColorClass,
 } from "@/lib/lead-format"
@@ -43,6 +44,7 @@ export function LeadRow({
   // mostrando el motivo en vez del último mensaje — es lo único que
   // distingue "perdido con motivo" de cualquier otro CLOSED viejo.
   const lostReason = lead.stage === "CLOSED" ? motivoPerdidaLabel(lead.motivo_perdida) : ""
+  const preview = lastMessagePreview(lead)
 
   return (
     // role="button", no <button>: el menú de acciones de abajo también
@@ -118,12 +120,13 @@ export function LeadRow({
               esta (leído sin responder, o no leído pero ya resuelto). */}
           <p className={cn("truncate text-sm", lead.unread ? "font-bold" : "font-medium")}>{name}</p>
           <div className="flex shrink-0 items-center gap-1.5">
-            {/* Antigüedad medida desde el último mensaje DEL LEAD
-                (last_inbound_at), no desde el último mensaje cualquiera: si
-                el bot le escribió hace 3 días pero el lead no habla hace 4
-                meses, lo que importa son los 4 meses. */}
+            {/* CRM Tanda 1a: la hora es la del último mensaje (como WhatsApp, y
+                coincide con el orden de la lista). El COLOR sigue midiendo
+                cuánto hace que no habla el contacto (last_inbound_at): si el
+                bot le escribió hace 3 días pero el lead no habla hace 4 meses,
+                la urgencia la marcan los 4 meses. */}
             <span className={`text-xs ${ageColorClass(lead.last_inbound_at)}`}>
-              {formatRelativeTime(lead.last_inbound_at)}
+              {formatRelativeTime(lead.last_message_at ?? lead.last_inbound_at)}
             </span>
             {/* Fase 3.1, diseño aprobado: badge tipo WhatsApp en el espacio
                 que antes quedaba vacío al lado del nombre -- usa el
@@ -149,6 +152,11 @@ export function LeadRow({
 
         {lostReason ? (
           <p className="truncate text-sm text-muted-foreground">Perdido — {lostReason}</p>
+        ) : preview ? (
+          <p className={cn("truncate text-sm", lead.unread ? "font-semibold text-foreground" : "text-muted-foreground")}>
+            {preview.prefijo && <span className="font-medium">{preview.prefijo}: </span>}
+            {preview.texto}
+          </p>
         ) : lead.last_inbound_text ? (
           <p className={cn("truncate text-sm", lead.unread ? "font-semibold text-foreground" : "text-muted-foreground")}>
             {lead.last_inbound_text}
