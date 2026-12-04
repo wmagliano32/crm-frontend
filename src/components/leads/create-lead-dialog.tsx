@@ -1,18 +1,19 @@
-import { Loader2 } from "lucide-react"
+import { Building2, Loader2, Mail, MapPin, Phone, User } from "lucide-react"
 import { useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Campo } from "@/components/ui/campo"
 import { Input } from "@/components/ui/input"
-import { SelectNative } from "@/components/ui/select-native"
+import {
+  PanelLateral,
+  PanelLateralBody,
+  PanelLateralContent,
+  PanelLateralFooter,
+  PanelLateralHeader,
+} from "@/components/ui/panel-lateral"
+import { SeccionPlegable } from "@/components/ui/seccion-plegable"
+import { Segmentado } from "@/components/ui/segmentado"
 import { useCreateLead } from "@/hooks/use-lead-actions"
 import { ApiError, apiErrorMessage } from "@/lib/api-client"
 import { ORIGENES, origenLabel } from "@/lib/lead-format"
@@ -204,206 +205,168 @@ export function CreateLeadDialog({ open, onOpenChange }: CreateLeadDialogProps) 
 
   const puedeGuardar = phone.trim().length > 0 && name.trim().length > 0 && !mutation.isPending
 
+  const origenesVisibles = ORIGENES.filter((o) => o !== "IMPORTADO")
+
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>Nuevo lead</DialogTitle>
-            <DialogDescription>
-              Para cargar a mano un referido, una llamada o un contacto de una reunión — alguien que
-              todavía no escribió al WhatsApp.
-            </DialogDescription>
-          </DialogHeader>
+    <PanelLateral open={open} onOpenChange={handleOpenChange}>
+      <PanelLateralContent>
+        <form
+          onSubmit={handleSubmit}
+          onKeyDown={(e) => {
+            // Cmd/Ctrl + Enter guarda desde cualquier campo.
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && puedeGuardar) {
+              e.preventDefault()
+              e.currentTarget.requestSubmit()
+            }
+          }}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <PanelLateralHeader
+            titulo="Nuevo lead"
+            descripcion="Para cargar a mano un referido, una llamada o un contacto de una reunión: alguien que todavía no escribió al WhatsApp."
+          />
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="nl-phone" className="text-xs font-medium text-muted-foreground">
-              Teléfono *
-            </label>
-            <Input
-              id="nl-phone"
-              value={phone}
-              onChange={(e) => handlePhoneChange(e.target.value)}
-              onBlur={handlePhoneBlur}
-              placeholder="11 5555-4444"
-              autoComplete="off"
-              required
-            />
-            {/* El formato lo resuelve el backend (normalize_phone_to_e164):
-                pedirle al operador que escriba E.164 sería trasladarle un
-                problema que el sistema ya sabe resolver. */}
-            <p className="text-[11px] text-muted-foreground">
-              Como lo tengas anotado. Se normaliza solo.
-            </p>
-          </div>
-
-          {checkingPhone && (
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              Buscando si el teléfono es de un cliente…
-            </p>
-          )}
-
-          {clienteMatch?.tipo === "match" && (
-            <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/40 px-3 py-2">
-              <label className="flex items-start gap-2 text-sm">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={vincular}
-                  onCheckedChange={(checked) => setVincular(checked === true)}
-                />
-                <span>
-                  Este teléfono corresponde a{" "}
-                  <strong>{clienteMatch.nombre}</strong>
-                  {clienteMatch.organizacion ? <> — {clienteMatch.organizacion}</> : null}. ¿Cargarlo
-                  como cliente?
-                </span>
-              </label>
-              {!vincular && (
-                // Que quede claro que destildar no es "no pasa nada": el
-                // backend igual deja el lead marcado para revisar.
-                <p className="pl-6 text-[11px] text-muted-foreground">
-                  Sin marcar, entra como prospecto con la etiqueta «¿Es cliente?» para revisarlo
-                  después.
-                </p>
-              )}
-            </div>
-          )}
-
-          {clienteMatch?.tipo === "colision" && (
-            // Sin checkbox: no hay nada que elegir. Varios clientes comparten
-            // ese teléfono y adivinar cuál sería peor que no vincular — el
-            // backend lo marca cliente sin vínculo, para revisión manual.
-            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-              Este teléfono corresponde a más de un cliente. Se va a cargar como cliente sin
-              vincularlo a ninguno, para revisión manual.
-            </p>
-          )}
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="nl-name" className="text-xs font-medium text-muted-foreground">
-              Nombre *
-            </label>
-            <Input
-              id="nl-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nombre y apellido"
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="nl-email" className="text-xs font-medium text-muted-foreground">
-                Email
-              </label>
-              <Input id="nl-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="nl-company" className="text-xs font-medium text-muted-foreground">
-                Empresa
-              </label>
-              <Input id="nl-company" value={company} onChange={(e) => setCompany(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="nl-city" className="text-xs font-medium text-muted-foreground">
-                Ciudad
-              </label>
-              <Input id="nl-city" value={city} onChange={(e) => setCity(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="nl-current-system" className="text-xs font-medium text-muted-foreground">
-                Sistema actual
-              </label>
+          <PanelLateralBody>
+            <Campo
+              etiqueta="Teléfono"
+              htmlFor="nl-phone"
+              obligatorio
+              icono={Phone}
+              // El formato lo resuelve el backend (normalize_phone_to_e164):
+              // pedirle al operador que escriba E.164 sería trasladarle un
+              // problema que el sistema ya sabe resolver.
+              ayuda="Como lo tengas anotado. Se normaliza solo."
+            >
               <Input
-                id="nl-current-system"
-                value={currentSystem}
-                onChange={(e) => setCurrentSystem(e.target.value)}
+                id="nl-phone"
+                value={phone}
+                onChange={(e) => handlePhoneChange(e.target.value)}
+                onBlur={handlePhoneBlur}
+                placeholder="11 5555-4444"
+                autoComplete="off"
+                autoFocus
+                required
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="nl-consorcios" className="text-xs font-medium text-muted-foreground">
-                Consorcios
-              </label>
-              <Input
-                id="nl-consorcios"
-                type="number"
-                min={0}
-                value={consorciosCount}
-                onChange={(e) => setConsorciosCount(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="nl-units" className="text-xs font-medium text-muted-foreground">
-                Unidades
-              </label>
-              <Input
-                id="nl-units"
-                type="number"
-                min={0}
-                value={unitsCount}
-                onChange={(e) => setUnitsCount(e.target.value)}
-              />
-            </div>
-          </div>
+            </Campo>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="nl-main-pain" className="text-xs font-medium text-muted-foreground">
-              Qué le duele hoy
-            </label>
-            <Input id="nl-main-pain" value={mainPain} onChange={(e) => setMainPain(e.target.value)} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="nl-origen" className="text-xs font-medium text-muted-foreground">
-                De dónde viene
-              </label>
-              <SelectNative id="nl-origen" value={origen} onChange={(e) => setOrigen(e.target.value as OrigenLead)}>
-                {ORIGENES.filter((o) => o !== "IMPORTADO").map((o) => (
-                  <option key={o} value={o}>
-                    {origenLabel(o)}
-                  </option>
-                ))}
-              </SelectNative>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="nl-campana" className="text-xs font-medium text-muted-foreground">
-                Campaña o quién lo refirió
-              </label>
-              <Input id="nl-campana" value={campana} onChange={(e) => setCampana(e.target.value)} maxLength={160} />
-            </div>
-          </div>
-
-          {leadExistente && (
-            <div className="flex flex-col items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
-              <p>
-                Ya hay un lead con este teléfono: <strong>{leadExistente.nombre || leadExistente.phone_e164}</strong>{" "}
-                <span className="text-muted-foreground">
-                  ({leadExistente.phone_e164}
-                  {leadExistente.es_cliente ? " · cliente" : ""})
-                </span>
-                . No se creó nada.
+            {checkingPhone && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Buscando si el teléfono es de un cliente…
               </p>
-              <Button type="button" size="sm" variant="outline" onClick={() => goToLead(leadExistente.id, leadExistente.es_cliente)}>
-                Abrir conversación
-              </Button>
-            </div>
-          )}
+            )}
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+            {clienteMatch?.tipo === "match" && (
+              <div className="aparecer flex flex-col gap-1.5 rounded-xl border border-primary/20 bg-accent/60 px-3.5 py-3">
+                <label className="flex items-start gap-2 text-sm">
+                  <Checkbox className="mt-0.5" checked={vincular} onCheckedChange={(checked) => setVincular(checked === true)} />
+                  <span>
+                    Este teléfono corresponde a <strong>{clienteMatch.nombre}</strong>
+                    {clienteMatch.organizacion ? <> — {clienteMatch.organizacion}</> : null}. ¿Cargarlo como cliente?
+                  </span>
+                </label>
+                {!vincular && (
+                  // Que quede claro que destildar no es "no pasa nada": el
+                  // backend igual deja el lead marcado para revisar.
+                  <p className="pl-6 text-[11px] text-muted-foreground">
+                    Sin marcar, entra como prospecto con la etiqueta «¿Es cliente?» para revisarlo después.
+                  </p>
+                )}
+              </div>
+            )}
 
-          <DialogFooter>
+            {clienteMatch?.tipo === "colision" && (
+              // Sin checkbox: no hay nada que elegir. Varios clientes comparten
+              // ese teléfono y adivinar cuál sería peor que no vincular — el
+              // backend lo marca cliente sin vínculo, para revisión manual.
+              <p className="aparecer rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-sm text-foreground">
+                Este teléfono corresponde a más de un cliente. Se va a cargar como cliente sin vincularlo a ninguno, para
+                revisión manual.
+              </p>
+            )}
+
+            <Campo etiqueta="Nombre" htmlFor="nl-name" obligatorio icono={User}>
+              <Input id="nl-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre y apellido" required />
+            </Campo>
+
+            <Campo etiqueta="De dónde viene">
+              <Segmentado
+                aria-label="De dónde viene"
+                value={origen}
+                onChange={setOrigen}
+                opciones={origenesVisibles.map((o) => ({ value: o, label: origenLabel(o) }))}
+              />
+            </Campo>
+
+            <Campo etiqueta="Campaña o quién lo refirió" htmlFor="nl-campana">
+              <Input id="nl-campana" value={campana} onChange={(e) => setCampana(e.target.value)} maxLength={160} />
+            </Campo>
+
+            <SeccionPlegable titulo="Más datos" resumen="Contacto, empresa y lo que ya sabés (opcional)">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Campo etiqueta="Email" htmlFor="nl-email" icono={Mail}>
+                  <Input id="nl-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </Campo>
+                <Campo etiqueta="Empresa" htmlFor="nl-company" icono={Building2}>
+                  <Input id="nl-company" value={company} onChange={(e) => setCompany(e.target.value)} />
+                </Campo>
+                <Campo etiqueta="Ciudad" htmlFor="nl-city" icono={MapPin}>
+                  <Input id="nl-city" value={city} onChange={(e) => setCity(e.target.value)} />
+                </Campo>
+                <Campo etiqueta="Sistema actual" htmlFor="nl-current-system">
+                  <Input id="nl-current-system" value={currentSystem} onChange={(e) => setCurrentSystem(e.target.value)} />
+                </Campo>
+                <Campo etiqueta="Consorcios" htmlFor="nl-consorcios">
+                  <Input
+                    id="nl-consorcios"
+                    type="number"
+                    min={0}
+                    value={consorciosCount}
+                    onChange={(e) => setConsorciosCount(e.target.value)}
+                  />
+                </Campo>
+                <Campo etiqueta="Unidades" htmlFor="nl-units">
+                  <Input id="nl-units" type="number" min={0} value={unitsCount} onChange={(e) => setUnitsCount(e.target.value)} />
+                </Campo>
+              </div>
+              <Campo etiqueta="Qué le duele hoy" htmlFor="nl-main-pain">
+                <Input id="nl-main-pain" value={mainPain} onChange={(e) => setMainPain(e.target.value)} />
+              </Campo>
+            </SeccionPlegable>
+
+            {leadExistente && (
+              <div className="aparecer flex flex-col items-start gap-2 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-sm">
+                <p>
+                  Ya hay un lead con este teléfono: <strong>{leadExistente.nombre || leadExistente.phone_e164}</strong>{" "}
+                  <span className="text-muted-foreground">
+                    ({leadExistente.phone_e164}
+                    {leadExistente.es_cliente ? " · cliente" : ""})
+                  </span>
+                  . No se creó nada.
+                </p>
+                <Button type="button" size="sm" variant="outline" onClick={() => goToLead(leadExistente.id, leadExistente.es_cliente)}>
+                  Abrir conversación
+                </Button>
+              </div>
+            )}
+
+            {error && <p className="text-sm text-destructive">{error}</p>}
+          </PanelLateralBody>
+
+          <PanelLateralFooter>
+            <span className="mr-auto hidden text-[11px] text-muted-foreground md:inline">
+              <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-medium">⌘</kbd>{" "}
+              <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-medium">Enter</kbd> para crear
+            </span>
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={!puedeGuardar}>
               {mutation.isPending ? "Creando…" : "Crear lead"}
             </Button>
-          </DialogFooter>
+          </PanelLateralFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </PanelLateralContent>
+    </PanelLateral>
   )
 }

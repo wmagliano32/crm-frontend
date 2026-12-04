@@ -1,16 +1,16 @@
+import { Search } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Campo } from "@/components/ui/campo"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+  PanelLateral,
+  PanelLateralBody,
+  PanelLateralContent,
+  PanelLateralFooter,
+  PanelLateralHeader,
+} from "@/components/ui/panel-lateral"
 import { useConvertLeadToClient } from "@/hooks/use-lead-actions"
 import { searchClientes } from "@/lib/leads-api"
 import type { ClienteSugerido } from "@/lib/types"
@@ -115,30 +115,31 @@ export function ConvertToClientDialog({
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {yaEsCliente ? "Vincular usuario" : "Convertir en cliente"}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {yaEsCliente ? (
+    <PanelLateral open={open} onOpenChange={handleOpenChange}>
+      {/* Portal: los eventos de React suben por el árbol del componente, así
+          que se frena la propagación para no activar la fila que lo abrió. */}
+      <PanelLateralContent onClick={(e) => e.stopPropagation()}>
+        <PanelLateralHeader
+          titulo={yaEsCliente ? "Vincular usuario" : "Convertir en cliente"}
+          descripcion={
+            yaEsCliente ? (
               <>Elegí a qué usuario corresponde {leadName}. Ya está marcado como cliente.</>
             ) : (
               <>
-                {leadName} deja de ser un prospecto.{" "}
-                <strong>El bot deja de tratarlo como tal</strong> y no vuelve a ofrecerle demos ni
-                seguimiento comercial.
+                {leadName} deja de ser un prospecto. <strong>El bot deja de tratarlo como tal</strong> y no vuelve a ofrecerle demos
+                ni seguimiento comercial.
               </>
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
+            )
+          }
+        />
 
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="buscar-cliente">
-              {yaEsCliente ? "Usuario" : "Vincular a un usuario (opcional)"}
-            </Label>
+        <PanelLateralBody>
+          <Campo
+            etiqueta={yaEsCliente ? "Usuario" : "Vincular a un usuario (opcional)"}
+            htmlFor="buscar-cliente"
+            icono={Search}
+            obligatorio={yaEsCliente}
+          >
             <Input
               id="buscar-cliente"
               value={termino}
@@ -153,11 +154,12 @@ export function ConvertToClientDialog({
               }}
               placeholder="Nombre, email o usuario…"
               autoComplete="off"
+              autoFocus
             />
-          </div>
+          </Campo>
 
           {elegido ? (
-            <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 px-3 py-2">
+            <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-accent/60 px-3.5 py-2.5">
               <div className="flex flex-col">
                 <span className="text-sm font-medium">{elegido.nombre}</span>
                 <span className="text-xs text-muted-foreground">
@@ -188,7 +190,7 @@ export function ConvertToClientDialog({
                       <button
                         type="button"
                         onClick={() => setElegido(s)}
-                        className="flex w-full flex-col items-start rounded-md px-3 py-2 text-left hover:bg-muted"
+                        className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left transition-colors hover:bg-accent/60"
                       >
                         <span className="text-sm font-medium">{s.nombre}</span>
                         <span className="text-xs text-muted-foreground">
@@ -198,7 +200,7 @@ export function ConvertToClientDialog({
                         {/* Se muestra, no se oculta: una persona puede escribir
                             desde dos números y ambos leads apuntar al mismo User. */}
                         {s.leads_vinculados.length > 0 && (
-                          <span className="text-xs text-amber-600">
+                          <span className="text-xs text-warning">
                             ya vinculado al lead #{s.leads_vinculados.join(", #")}
                           </span>
                         )}
@@ -213,16 +215,13 @@ export function ConvertToClientDialog({
           {mutation.isError && (
             <p className="text-sm text-destructive">No se pudo convertir. Probá de nuevo.</p>
           )}
-        </div>
+        </PanelLateralBody>
 
-        <AlertDialogFooter>
+        <PanelLateralFooter>
           <Button variant="outline" onClick={() => handleOpenChange(false)}>
             Cancelar
           </Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={mutation.isPending || (yaEsCliente && !elegido)}
-          >
+          <Button onClick={handleConfirm} disabled={mutation.isPending || (yaEsCliente && !elegido)}>
             {mutation.isPending
               ? yaEsCliente
                 ? "Vinculando…"
@@ -233,8 +232,8 @@ export function ConvertToClientDialog({
                   ? "Convertir y vincular"
                   : "Convertir sin vincular"}
           </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </PanelLateralFooter>
+      </PanelLateralContent>
+    </PanelLateral>
   )
 }

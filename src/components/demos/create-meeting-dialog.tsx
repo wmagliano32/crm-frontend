@@ -1,8 +1,17 @@
+import { CalendarClock, Mail } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Campo } from "@/components/ui/campo"
 import { Input } from "@/components/ui/input"
+import {
+  PanelLateral,
+  PanelLateralBody,
+  PanelLateralContent,
+  PanelLateralFooter,
+  PanelLateralHeader,
+} from "@/components/ui/panel-lateral"
+import { Segmentado } from "@/components/ui/segmentado"
 import { useCreateMeeting } from "@/hooks/use-meetings"
 import { apiErrorMessage } from "@/lib/api-client"
 
@@ -60,73 +69,76 @@ export function CreateMeetingDialog({ leadId, leadEmail }: { leadId: number; lea
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) reset()
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button size="sm">Agendar demo</Button>
-      </DialogTrigger>
-      <DialogContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>Agendar demo</DialogTitle>
-            <DialogDescription>Crea el evento en Google Calendar y, si querés, le avisa al lead por WhatsApp.</DialogDescription>
-          </DialogHeader>
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="cm-scheduled-at" className="text-xs font-medium text-muted-foreground">
-              Fecha y hora
-            </label>
-            <Input
-              id="cm-scheduled-at"
-              type="datetime-local"
-              value={scheduledAt}
-              onChange={(e) => setScheduledAt(e.target.value)}
-              required
+    <>
+      <Button size="sm" onClick={() => setOpen(true)}>
+        Agendar demo
+      </Button>
+      <PanelLateral
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next) reset()
+        }}
+      >
+        <PanelLateralContent>
+          <form
+            onSubmit={handleSubmit}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !createMutation.isPending) {
+                e.preventDefault()
+                e.currentTarget.requestSubmit()
+              }
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <PanelLateralHeader
+              titulo="Agendar demo"
+              descripcion="Crea el evento en Google Calendar y, si querés, le avisa al lead por WhatsApp."
             />
-          </div>
+            <PanelLateralBody>
+              <Campo etiqueta="Fecha y hora" htmlFor="cm-scheduled-at" obligatorio icono={CalendarClock}>
+                <Input
+                  id="cm-scheduled-at"
+                  type="datetime-local"
+                  value={scheduledAt}
+                  onChange={(e) => setScheduledAt(e.target.value)}
+                  required
+                />
+              </Campo>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="cm-duration" className="text-xs font-medium text-muted-foreground">
-              Duración (minutos)
-            </label>
-            <Input
-              id="cm-duration"
-              type="number"
-              min={5}
-              max={180}
-              value={duration}
-              onChange={(e) => setDuration(e.target.value)}
-            />
-          </div>
+              <Campo etiqueta="Duración (minutos)">
+                <Segmentado
+                  aria-label="Duración en minutos"
+                  value={["15", "20", "30", "45", "60"].includes(duration) ? duration : ""}
+                  onChange={setDuration}
+                  opciones={["15", "20", "30", "45", "60"].map((m) => ({ value: m, label: `${m} min` }))}
+                />
+              </Campo>
 
-          {!leadEmail && (
-            <div className="flex flex-col gap-1">
-              <label htmlFor="cm-email" className="text-xs font-medium text-muted-foreground">
-                Email del lead (para la invitación de Calendar)
+              {!leadEmail && (
+                <Campo etiqueta="Email del lead" htmlFor="cm-email" icono={Mail} ayuda="Para la invitación de Calendar (opcional).">
+                  <Input id="cm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@empresa.com" />
+                </Campo>
+              )}
+
+              <label className="flex items-center gap-2.5 rounded-xl border border-border bg-card/60 px-3.5 py-3 text-sm">
+                <Checkbox checked={notificar} onCheckedChange={(checked) => setNotificar(checked === true)} />
+                Avisarle al lead por WhatsApp
               </label>
-              <Input id="cm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="opcional" />
-            </div>
-          )}
 
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={notificar} onCheckedChange={(checked) => setNotificar(checked === true)} />
-            Avisarle al lead por WhatsApp
-          </label>
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
-
-          <DialogFooter>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Agendando…" : "Agendar"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              {error && <p className="text-sm text-destructive">{error}</p>}
+            </PanelLateralBody>
+            <PanelLateralFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={createMutation.isPending}>
+                {createMutation.isPending ? "Agendando…" : "Agendar"}
+              </Button>
+            </PanelLateralFooter>
+          </form>
+        </PanelLateralContent>
+      </PanelLateral>
+    </>
   )
 }

@@ -1,14 +1,16 @@
+import { CalendarClock } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Campo } from "@/components/ui/campo"
 import { Input } from "@/components/ui/input"
+import {
+  PanelLateral,
+  PanelLateralBody,
+  PanelLateralContent,
+  PanelLateralFooter,
+  PanelLateralHeader,
+} from "@/components/ui/panel-lateral"
+import { Segmentado } from "@/components/ui/segmentado"
 import { SelectNative } from "@/components/ui/select-native"
 import { Textarea } from "@/components/ui/textarea"
 import { useEmpleados } from "@/hooks/use-empleados"
@@ -93,110 +95,118 @@ export function CreateProgramadoDialog({ lead, open, onOpenChange }: CreateProgr
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>Programar</DialogTitle>
-            <DialogDescription>
-              Un recordatorio para vos (o para alguien del equipo), o un mensaje que le sale solo al
-              contacto en la fecha que elijas.
-            </DialogDescription>
-          </DialogHeader>
+    <PanelLateral open={open} onOpenChange={handleOpenChange}>
+      <PanelLateralContent>
+        <form
+          onSubmit={handleSubmit}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !mutation.isPending && texto.trim()) {
+              e.preventDefault()
+              e.currentTarget.requestSubmit()
+            }
+          }}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <PanelLateralHeader
+            titulo="Programar"
+            descripcion="Un recordatorio para vos (o para alguien del equipo), o un mensaje que le sale solo al contacto en la fecha que elijas."
+          />
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="pr-tipo" className="text-xs font-medium text-muted-foreground">
-              Qué querés programar
-            </label>
-            <SelectNative id="pr-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoProgramado)}>
-              <option value="RECORDATORIO">Recordatorio interno — no le llega nada al contacto</option>
-              <option value="MENSAJE">Mensaje al contacto — se envía solo por WhatsApp</option>
-            </SelectNative>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="pr-fecha" className="text-xs font-medium text-muted-foreground">
-              Cuándo
-            </label>
-            <Input
-              id="pr-fecha"
-              type="datetime-local"
-              value={scheduledAt}
-              onChange={(e) => setScheduledAt(e.target.value)}
-              required
-            />
-            {/* El barrido corre cada 5 minutos: decirlo evita que alguien
-                reporte como bug que "programé 10:00 y salió 10:04". */}
-            <p className="text-[11px] text-muted-foreground">
-              Se procesa cada 5 minutos, así que la hora es aproximada.
-            </p>
-          </div>
-
-          {avisaVentana && (
-            // Aviso, NO bloqueo: es una predicción. Si el lead escribe
-            // antes de esa fecha, la ventana se reabre y el envío sale
-            // normal. Bloquear acá sería impedir el caso que más se usa.
-            <div className="flex flex-col gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-              <p className="font-medium">Para esa fecha la ventana de 24h probablemente esté cerrada.</p>
-              <p className="text-[13px]">
-                Si al momento del envío sigue cerrada, el mensaje <strong>no se manda</strong> y te
-                llega un aviso con el texto para resolverlo a mano. Nunca se reemplaza por otro
-                mensaje. Si el contacto escribe antes de esa fecha, sale normal.
-              </p>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="pr-texto" className="text-xs font-medium text-muted-foreground">
-              {tipo === "MENSAJE" ? "Mensaje que se le envía" : "Qué querés que te recuerde"}
-            </label>
-            <Textarea
-              id="pr-texto"
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              rows={3}
-              placeholder={
-                tipo === "MENSAJE" ? "Hola, ¿pudiste ver la propuesta?" : "Llamarlo por la propuesta"
+          <PanelLateralBody>
+            <Campo
+              etiqueta="Qué querés programar"
+              ayuda={
+                tipo === "MENSAJE"
+                  ? "Se envía solo por WhatsApp al contacto."
+                  : "Es interno: no le llega nada al contacto."
               }
-              required
-            />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="pr-destinatario" className="text-xs font-medium text-muted-foreground">
-              Avisarle a
-            </label>
-            <SelectNative
-              id="pr-destinatario"
-              value={destinatario}
-              onChange={(e) => setDestinatario(e.target.value)}
             >
-              <option value="">A mí</option>
-              {empleados?.map((empleado) => (
-                <option key={empleado.id} value={empleado.user_id}>
-                  {empleado.nombre?.trim() || empleado.username}
-                </option>
-              ))}
-            </SelectNative>
-            {tipo === "MENSAJE" && (
-              <p className="text-[11px] text-muted-foreground">
-                Solo cambia a quién se le avisa si el envío no sale. El mensaje va al contacto igual.
-              </p>
+              <Segmentado
+                aria-label="Qué querés programar"
+                value={tipo}
+                onChange={setTipo}
+                opciones={[
+                  { value: "RECORDATORIO", label: "Recordatorio interno" },
+                  { value: "MENSAJE", label: "Mensaje al contacto" },
+                ]}
+              />
+            </Campo>
+
+            <Campo
+              etiqueta="Cuándo"
+              htmlFor="pr-fecha"
+              obligatorio
+              icono={CalendarClock}
+              // El barrido corre cada 5 minutos: decirlo evita que alguien
+              // reporte como bug que "programé 10:00 y salió 10:04".
+              ayuda="Se procesa cada 5 minutos, así que la hora es aproximada."
+            >
+              <Input id="pr-fecha" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} required />
+            </Campo>
+
+            {avisaVentana && (
+              // Aviso, NO bloqueo: es una predicción. Si el lead escribe
+              // antes de esa fecha, la ventana se reabre y el envío sale
+              // normal. Bloquear acá sería impedir el caso que más se usa.
+              <div className="aparecer flex flex-col gap-1 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-sm">
+                <p className="font-medium">Para esa fecha la ventana de 24h probablemente esté cerrada.</p>
+                <p className="text-[13px] text-muted-foreground">
+                  Si al momento del envío sigue cerrada, el mensaje <strong className="text-foreground">no se manda</strong> y te llega
+                  un aviso con el texto para resolverlo a mano. Nunca se reemplaza por otro mensaje. Si el contacto escribe antes de
+                  esa fecha, sale normal.
+                </p>
+              </div>
             )}
-          </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+            <Campo
+              etiqueta={tipo === "MENSAJE" ? "Mensaje que se le envía" : "Qué querés que te recuerde"}
+              htmlFor="pr-texto"
+              obligatorio
+            >
+              <Textarea
+                id="pr-texto"
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                rows={4}
+                placeholder={tipo === "MENSAJE" ? "Hola, ¿pudiste ver la propuesta?" : "Llamarlo por la propuesta"}
+                required
+              />
+            </Campo>
 
-          <DialogFooter>
+            <Campo
+              etiqueta="Avisarle a"
+              htmlFor="pr-destinatario"
+              ayuda={
+                tipo === "MENSAJE" ? "Solo cambia a quién se le avisa si el envío no sale. El mensaje va al contacto igual." : undefined
+              }
+            >
+              <SelectNative id="pr-destinatario" value={destinatario} onChange={(e) => setDestinatario(e.target.value)}>
+                <option value="">A mí</option>
+                {empleados?.map((empleado) => (
+                  <option key={empleado.id} value={empleado.user_id}>
+                    {empleado.nombre?.trim() || empleado.username}
+                  </option>
+                ))}
+              </SelectNative>
+            </Campo>
+
+            {error && <p className="text-sm text-destructive">{error}</p>}
+          </PanelLateralBody>
+
+          <PanelLateralFooter>
+            <span className="mr-auto hidden text-[11px] text-muted-foreground md:inline">
+              <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-medium">⌘</kbd>{" "}
+              <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-medium">Enter</kbd> para programar
+            </span>
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={mutation.isPending || !texto.trim()}>
               {mutation.isPending ? "Programando…" : "Programar"}
             </Button>
-          </DialogFooter>
+          </PanelLateralFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </PanelLateralContent>
+    </PanelLateral>
   )
 }

@@ -1,15 +1,14 @@
 import { useState } from "react"
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { SelectNative } from "@/components/ui/select-native"
+import { Campo } from "@/components/ui/campo"
+import {
+  PanelLateral,
+  PanelLateralBody,
+  PanelLateralContent,
+  PanelLateralFooter,
+  PanelLateralHeader,
+} from "@/components/ui/panel-lateral"
+import { Segmentado } from "@/components/ui/segmentado"
 import { Textarea } from "@/components/ui/textarea"
 import { useMarkLeadLost } from "@/hooks/use-lead-actions"
 import { ALL_MOTIVOS_PERDIDA, motivoPerdidaLabel } from "@/lib/lead-format"
@@ -55,59 +54,49 @@ export function MarkLostDialog({ leadId, open, onOpenChange }: MarkLostDialogPro
   const canConfirm = motivo !== "" && (motivo !== "OTRO" || detalle.trim().length > 0)
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Marcar como perdido</AlertDialogTitle>
-          <AlertDialogDescription>
-            El lead pasa a Cerrado y sale de Pendientes. Elegí el motivo para que quede registrado.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="motivo-perdida">Motivo</Label>
-            <SelectNative
-              id="motivo-perdida"
+    <PanelLateral open={open} onOpenChange={handleOpenChange}>
+      {/* El panel se monta en un portal, pero los eventos de React siguen
+          subiendo por el árbol del componente: sin esto, un clic adentro
+          activaría el onClick de la fila/cabecera que lo abrió. */}
+      <PanelLateralContent onClick={(e) => e.stopPropagation()}>
+        <PanelLateralHeader
+          titulo="Marcar como perdido"
+          descripcion="El lead pasa a Cerrado y sale de Pendientes. Elegí el motivo para que quede registrado."
+        />
+        <PanelLateralBody>
+          <Campo etiqueta="Motivo" obligatorio>
+            <Segmentado
+              aria-label="Motivo"
               value={motivo}
-              onChange={(e) => setMotivo(e.target.value as MotivoPerdida | "")}
-            >
-              <option value="" disabled>
-                Elegí un motivo…
-              </option>
-              {ALL_MOTIVOS_PERDIDA.map((value) => (
-                <option key={value} value={value}>
-                  {motivoPerdidaLabel(value)}
-                </option>
-              ))}
-            </SelectNative>
-          </div>
+              onChange={setMotivo}
+              opciones={ALL_MOTIVOS_PERDIDA.map((value) => ({ value: value as MotivoPerdida | "", label: motivoPerdidaLabel(value) }))}
+            />
+          </Campo>
 
           {motivo === "OTRO" && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="motivo-detalle">Detalle</Label>
+            <Campo etiqueta="Detalle" htmlFor="motivo-detalle" obligatorio className="aparecer">
               <Textarea
                 id="motivo-detalle"
                 value={detalle}
                 onChange={(e) => setDetalle(e.target.value)}
                 placeholder="Contá brevemente por qué se perdió…"
-                rows={3}
+                rows={4}
+                autoFocus
               />
-            </div>
+            </Campo>
           )}
 
           {mutation.isError && <p className="text-sm text-destructive">No se pudo marcar como perdido. Probá de nuevo.</p>}
-        </div>
-
-        <AlertDialogFooter>
+        </PanelLateralBody>
+        <PanelLateralFooter>
           <Button variant="outline" onClick={() => handleOpenChange(false)}>
             Cancelar
           </Button>
           <Button onClick={handleConfirm} disabled={!canConfirm || mutation.isPending}>
             {mutation.isPending ? "Guardando…" : "Marcar como perdido"}
           </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </PanelLateralFooter>
+      </PanelLateralContent>
+    </PanelLateral>
   )
 }
