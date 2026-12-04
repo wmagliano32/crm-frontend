@@ -1,11 +1,25 @@
-import { Bot, Loader2, TriangleAlert } from "lucide-react"
+import { Bot, Check, CheckCheck, Clock3, Loader2, TriangleAlert } from "lucide-react"
 import { useMemo } from "react"
 import { ThreadAttachmentPreview } from "@/components/thread/thread-attachment-preview"
 import { Button } from "@/components/ui/button"
 import { useRetryMessage } from "@/hooks/use-retry-message"
 import { deliveryStatusLabel, formatMessageTime, isHumanOutbound } from "@/lib/thread-format"
+import type { DeliveryStatus } from "@/lib/types"
 import type { ThreadMessage } from "@/lib/types"
 import { cn } from "@/lib/utils"
+
+// CRM Tanda 1a: tildes como WhatsApp en CADA mensaje saliente (antes, un texto
+// chico solo en el último de cada minuto). El fallido no lleva tilde: tiene su
+// renglón rojo con el motivo y "Reintentar".
+function Tildes({ status, sobreColor }: { status: DeliveryStatus; sobreColor: boolean }) {
+  const base = cn("inline h-3.5 w-3.5 shrink-0", sobreColor ? "text-primary-foreground/70" : "text-muted-foreground")
+  const titulo = status ? deliveryStatusLabel(status) : ""
+  if (status === "queued") return <Clock3 className={cn(base, "h-3 w-3")} aria-label={titulo} />
+  if (status === "sent") return <Check className={base} aria-label={titulo} />
+  if (status === "delivered") return <CheckCheck className={base} aria-label={titulo} />
+  if (status === "read") return <CheckCheck className={cn(base, "text-sky-400")} aria-label={titulo} />
+  return null
+}
 
 function minuteKey(iso: string): string {
   const d = new Date(iso)
@@ -66,6 +80,11 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
                   )}
                 >
                   {message.text}
+                  {isOut && message.delivery_status && message.delivery_status !== "failed" && (
+                    <span className="float-right ml-2 mt-1 translate-y-0.5" title={deliveryStatusLabel(message.delivery_status)}>
+                      <Tildes status={message.delivery_status} sobreColor={!isBot} />
+                    </span>
+                  )}
                   {message.attachments.length > 0 && (
                     <div className={cn("flex min-w-0 flex-col gap-1.5", message.text && "mt-1.5")}>
                       {message.attachments.map((attachment) => (
@@ -108,7 +127,6 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
                 )}
                 {isOut && !isBot && last.sent_by_name && <span className="font-medium">{last.sent_by_name} ·</span>}
                 {formatMessageTime(last.created_at)}
-                {isOut && last.delivery_status && ` · ${deliveryStatusLabel(last.delivery_status)}`}
               </span>
             </div>
           )
