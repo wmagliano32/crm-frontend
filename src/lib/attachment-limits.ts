@@ -17,6 +17,8 @@ export const SALES_ATTACHMENT_ALLOWED_TYPES: Record<string, AttachmentCategory> 
   "image/png": "image",
   "image/webp": "image",
   "audio/ogg": "audio_video",
+  // CRM Tanda 1b: lo que graba el navegador; el servidor lo convierte a OGG/Opus.
+  "audio/webm": "audio_video",
   "audio/mpeg": "audio_video",
   "audio/mp4": "audio_video",
   "audio/amr": "audio_video",

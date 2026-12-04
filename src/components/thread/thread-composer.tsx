@@ -1,8 +1,9 @@
-import { FileText, Paperclip, Send, Smile, X, Zap } from "lucide-react"
+import { FileText, Mic, Paperclip, Send, Smile, Trash2, X, Zap } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { RespuestasRapidasDialog } from "@/components/thread/respuestas-rapidas-dialog"
+import { formatoDeSegundos, useGrabadorAudio } from "@/hooks/use-grabador-audio"
 import { useRespuestasRapidas } from "@/hooks/use-respuestas-rapidas"
 import type { useNow } from "@/hooks/use-now"
 import { useTemplates } from "@/hooks/use-templates"
@@ -86,6 +87,9 @@ function OpenComposer({
   const [respuestasAbierto, setRespuestasAbierto] = useState(false)
   const [sugerida, setSugerida] = useState(0)
   const { data: respuestas } = useRespuestasRapidas()
+  // CRM Tanda 1b: nota de voz. La grabación sale sola al tocar "Enviar" (un
+  // archivo más, sin texto); el servidor la convierte al formato de WhatsApp.
+  const grabador = useGrabadorAudio((archivo) => onSendAttachment("", archivo))
 
   // CRM Tanda 1b: escribir "/" al principio muestra las respuestas rápidas que
   // empiezan con lo escrito; Enter o Tab la inserta (se puede corregir antes de
@@ -195,6 +199,7 @@ function OpenComposer({
         </div>
       )}
       {fileError && <p className="px-1 text-[11px] text-destructive">{fileError}</p>}
+      {grabador.error && <p className="px-1 text-[11px] text-destructive">{grabador.error}</p>}
       {sugerencias.length > 0 && (
         <div role="listbox" aria-label="Respuestas rápidas" className="flex flex-col overflow-hidden rounded-lg border border-border bg-popover text-sm shadow-sm">
           {sugerencias.map((respuesta, i) => (
@@ -238,6 +243,26 @@ function OpenComposer({
         </div>
       )}
       <RespuestasRapidasDialog open={respuestasAbierto} onOpenChange={setRespuestasAbierto} />
+      {grabador.grabando ? (
+        <div className="flex items-center gap-2 px-1 py-0.5" role="status" aria-live="polite">
+          <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-600" aria-hidden />
+          <span className="text-sm tabular-nums">Grabando {formatoDeSegundos(grabador.segundos)}</span>
+          <span className="flex-1" />
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Descartar la grabación"
+            title="Descartar la grabación"
+            onClick={grabador.cancelar}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+          <Button type="button" size="icon" aria-label="Enviar la nota de voz" title="Enviar la nota de voz" onClick={grabador.enviar}>
+            <Send className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : (
       <div className="flex items-end gap-2">
         <input
           ref={fileInputRef}
@@ -318,10 +343,17 @@ function OpenComposer({
           rows={1}
           className="min-h-8 flex-1 resize-none overflow-y-auto rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
-        <Button size="icon" onClick={submit} disabled={!text.trim() && files.length === 0} aria-label="Enviar">
-          <Send className="h-4 w-4" />
-        </Button>
+        {!text.trim() && files.length === 0 && canAttach && grabador.disponible ? (
+          <Button type="button" size="icon" onClick={() => void grabador.iniciar()} aria-label="Grabar una nota de voz" title="Grabar una nota de voz">
+            <Mic className="h-4 w-4" />
+          </Button>
+        ) : (
+          <Button size="icon" onClick={submit} disabled={!text.trim() && files.length === 0} aria-label="Enviar">
+            <Send className="h-4 w-4" />
+          </Button>
+        )}
       </div>
+      )}
     </div>
   )
 }

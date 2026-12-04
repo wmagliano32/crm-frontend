@@ -95,7 +95,7 @@ export function useSendMessage(leadId: number) {
   const sendAttachment = useCallback(
     (text: string, file: File) => {
       const trimmed = text.trim()
-      const label = trimmed || `📎 ${file.name}`
+      const label = trimmed || (file.type.startsWith("audio/") ? "🎤 Nota de voz" : `📎 ${file.name}`)
       enqueue(label, (onProgress) => sendLeadMessageWithAttachment(leadId, trimmed, file, onProgress))
     },
     [leadId, enqueue]

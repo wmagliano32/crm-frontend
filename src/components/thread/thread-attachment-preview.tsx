@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Download, FileText, Paperclip } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { formatFileSize } from "@/lib/thread-format"
 import type { MessageAttachment } from "@/lib/types"
@@ -89,7 +89,24 @@ function AudioAttachment({ attachment, contentType }: { attachment: MessageAttac
   const audioRef = useRef<HTMLAudioElement>(null)
   const [velocidad, setVelocidad] = useState<(typeof VELOCIDADES)[number]>(1)
   const { broken, alFallar } = useEnlaceVencido(attachment)
+  const fallo = useRef(false)
+
+  // Tras un enlace vencido el hilo se pide de nuevo y llegan <source> nuevos,
+  // pero el <audio> no vuelve a elegir fuente solo: hay que mandar load().
+  useEffect(() => {
+    if (!fallo.current) return
+    fallo.current = false
+    audioRef.current?.load()
+  }, [attachment.download_url])
+
   if (broken) return <GenericAttachment attachment={attachment} Icon={Paperclip} />
+
+  // CRM Tanda 1b: WhatsApp manda las notas de voz en OGG/Opus, que Safari
+  // (iPhone) no siempre reproduce. El servidor genera una copia M4A la primera
+  // vez que se pide; se ofrece primero, y si no se puede, el navegador sigue
+  // con el original (los <source> se prueban en orden).
+  const necesitaCopia = /^audio\/(ogg|opus|amr|webm)/.test(contentType)
+  const urlCopia = `${attachment.download_url}${attachment.download_url.includes("?") ? "&" : "?"}formato=m4a`
 
   function cambiarVelocidad() {
     const siguiente = VELOCIDADES[(VELOCIDADES.indexOf(velocidad) + 1) % VELOCIDADES.length]
@@ -105,12 +122,20 @@ function AudioAttachment({ attachment, contentType }: { attachment: MessageAttac
         controls
         preload="metadata"
         className="w-full min-w-0 max-w-full"
-        onError={alFallar}
         onPlay={(e) => {
           e.currentTarget.playbackRate = velocidad
         }}
       >
-        <source src={attachment.download_url} type={contentType} />
+        {necesitaCopia && <source src={urlCopia} type="audio/mp4" />}
+        {/* El error de un <source> no sube al <audio>: se escucha acá, en el último. */}
+        <source
+          src={attachment.download_url}
+          type={contentType}
+          onError={() => {
+            fallo.current = true
+            alFallar()
+          }}
+        />
       </audio>
       <button
         type="button"
