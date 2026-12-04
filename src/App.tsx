@@ -6,6 +6,7 @@ import { PwaUpdateBanner } from "@/components/layout/pwa-update-banner"
 import { AuthProvider } from "@/lib/auth-context"
 import { ThemeProvider } from "@/lib/theme-context"
 import { AjustesPage } from "@/pages/ajustes-page"
+import { SeguimientoPage } from "@/pages/seguimiento-page"
 import { BandejaPage } from "@/pages/bandeja-page"
 import { DemosPage } from "@/pages/demos-page"
 import { LoginPage } from "@/pages/login-page"
@@ -35,6 +36,7 @@ export default function App() {
                   <Route path="/bandeja/:leadId" element={<BandejaPage />} />
                   <Route path="/bandeja/:leadId/ficha" element={<BandejaPage />} />
                   <Route path="/demos" element={<DemosPage />} />
+                  <Route path="/seguimiento" element={<SeguimientoPage />} />
                   <Route path="/recordatorios" element={<RecordatoriosPage />} />
                   <Route path="/ajustes" element={<AjustesPage />} />
                 </Route>

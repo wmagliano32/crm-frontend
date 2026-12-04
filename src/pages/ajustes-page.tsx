@@ -96,6 +96,9 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
     copiloto_activo: inicial.copiloto_activo,
     copiloto_tope_mensual_usd: inicial.copiloto_tope_mensual_usd,
     copiloto_max_llamadas_dia: inicial.copiloto_max_llamadas_dia,
+    seguimiento_activo: inicial.seguimiento_activo,
+    seguimiento_dias_silencio: inicial.seguimiento_dias_silencio,
+    seguimiento_max_dias: inicial.seguimiento_max_dias,
   })
   const cambiar = <K extends keyof typeof f>(campo: K, valor: (typeof f)[K]) => setF((prev) => ({ ...prev, [campo]: valor }))
   const numero = (valor: string) => (valor === "" ? 0 : Number(valor))
@@ -180,6 +183,24 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
         <Campo id="aj-max" etiqueta="No avisar por mensajes de más de (horas)">
           <Input id="aj-max" type="number" min={1} className="max-w-40" value={f.alarma_max_horas} onChange={(e) => cambiar("alarma_max_horas", numero(e.target.value))} />
         </Campo>
+      </Seccion>
+
+      <Seccion
+        titulo="Seguimiento"
+        descripcion="Arma la lista de prospectos para retomar (página Seguimiento) y avisa una vez por día hábil. Nunca manda mensajes."
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={f.seguimiento_activo} onCheckedChange={(v) => cambiar("seguimiento_activo", v === true)} />
+          Seguimiento encendido
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo id="aj-silencio" etiqueta="Se considera que se calló después de (días hábiles)">
+            <Input id="aj-silencio" type="number" min={1} max={15} value={f.seguimiento_dias_silencio} onChange={(e) => cambiar("seguimiento_dias_silencio", numero(e.target.value))} />
+          </Campo>
+          <Campo id="aj-maxdias" etiqueta="No retomar mensajes de más de (días)">
+            <Input id="aj-maxdias" type="number" min={3} max={120} value={f.seguimiento_max_dias} onChange={(e) => cambiar("seguimiento_max_dias", numero(e.target.value))} />
+          </Campo>
+        </div>
       </Seccion>
 
       <Seccion

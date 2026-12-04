@@ -443,7 +443,31 @@ export interface AjustesCrm {
   copiloto_max_llamadas_dia: number
   copiloto_gastado_mes_usd: string
   ficha_activa_version: number | null
+  // CRM Tanda 5: seguimiento.
+  seguimiento_activo: boolean
+  seguimiento_dias_silencio: number
+  seguimiento_max_dias: number
   updated_at: string
+}
+
+// CRM Tanda 5: una fila de la página Seguimiento.
+export interface Seguimiento {
+  id: number
+  lead_id: number
+  lead_nombre: string
+  empresa: string
+  etapa: string
+  motivo: "SE_CALLO" | "DEMO_SIN_CONFIRMAR" | "DEMO_SIN_CONTACTO"
+  motivo_label: string
+  estado: "PENDIENTE" | "POSPUESTO" | "RESUELTO" | "DESCARTADO"
+  intento: number
+  sugerir_perder: boolean
+  posponer_hasta: string | null
+  dueno_nombre: string
+  // Minutos que le quedan a la ventana de 24 h de WhatsApp; 0 = cerrada.
+  ventana: number
+  sugerencia: { resumen: string; proximo_paso_label: string; tiene_borrador: boolean; creada: string } | null
+  created_at: string
 }
 
 // CRM Tanda 4: lo que sugiere el copiloto para un lead.

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useBandejaEnVivo } from "@/hooks/use-bandeja-en-vivo"
 import { useProgramadosSummary } from "@/hooks/use-programados"
+import { useSeguimientoContador } from "@/hooks/use-seguimiento"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
 
@@ -32,6 +33,9 @@ function NavLinks() {
   // Vencidos + fallidos: lo que pide una acción HOY. Los próximos no
   // llevan badge — que falten tres para el jueves no es una alerta.
   const pendientesDeAccion = (summary?.vencidos ?? 0) + (summary?.fallidos ?? 0)
+  // CRM Tanda 5: prospectos para retomar.
+  const { data: seguimiento } = useSeguimientoContador()
+  const paraRetomar = seguimiento?.pendientes ?? 0
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -45,6 +49,10 @@ function NavLinks() {
       </NavLink>
       <NavLink to="/demos" className={linkClass}>
         Demos
+      </NavLink>
+      <NavLink to="/seguimiento" className={linkClass}>
+        Seguimiento
+        {paraRetomar > 0 && <Badge className="h-4 min-w-4 px-1 text-[10px] tabular-nums">{paraRetomar}</Badge>}
       </NavLink>
       <NavLink to="/recordatorios" className={linkClass}>
         Recordatorios
