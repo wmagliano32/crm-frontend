@@ -29,11 +29,44 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_DIR"
 
-echo "==> Build de producción (npm run build)..."
+# --- 0. Dirección de la API: la de .env.production, sí o sí ---
+# El 03/12/2026 salió a producción un CRM que no podía iniciar sesión: en la Mac
+# había un .env.production.local (archivo local, fuera de git) con
+# VITE_API_BASE=http://localhost:8000, y Vite le da prioridad sobre
+# .env.production. Las variables del entorno le ganan a cualquier .env, así que
+# acá se toma la de .env.production y se exporta antes de compilar.
+API_PRODUCCION="$(grep -E '^VITE_API_BASE=' .env.production | head -1 | cut -d= -f2- | tr -d "\"' ")"
+if [ -z "$API_PRODUCCION" ] || [[ "$API_PRODUCCION" != https://* ]]; then
+  echo "No encuentro una VITE_API_BASE https en .env.production (encontré: '${API_PRODUCCION}')." >&2
+  exit 1
+fi
+if [ -n "${VITE_API_BASE:-}" ] && [ "$VITE_API_BASE" != "$API_PRODUCCION" ]; then
+  echo "VITE_API_BASE del entorno (${VITE_API_BASE}) no coincide con .env.production (${API_PRODUCCION})." >&2
+  exit 1
+fi
+export VITE_API_BASE="$API_PRODUCCION"
+for local in .env.local .env.production.local; do
+  [ -f "$local" ] && echo "    (aviso: existe $local; se ignora su VITE_API_BASE)"
+done
+
+echo "==> Build de producción (npm run build) contra ${VITE_API_BASE}..."
 npm run build
 
 if [ ! -f "dist/index.html" ]; then
   echo "dist/index.html no existe después del build — algo salió mal." >&2
+  exit 1
+fi
+
+# Control: la compilación tiene que apuntar a la API de producción y a ningún
+# localhost. Si no, no se sube nada.
+if ! grep -rqF "$API_PRODUCCION" dist/assets/; then
+  echo "La compilación no contiene ${API_PRODUCCION}: no se sube." >&2
+  exit 1
+fi
+# Con puerto: la librería de rutas trae un "http://localhost" suelto de
+# respaldo que no es una dirección de la API.
+if grep -rqE "https?://(localhost|127\.0\.0\.1):[0-9]" dist/assets/*.js; then
+  echo "La compilación apunta a localhost: no se sube." >&2
   exit 1
 fi
 
