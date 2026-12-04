@@ -21,6 +21,8 @@ const ROL_LABEL: Record<string, string> = {
 // logo/notificaciones/usuario). La Fase 3.8 sumó el tercero; tres siguen
 // entrando bien y un sidebar seguiría siendo over-engineering.
 function NavLinks() {
+  // CRM Tanda 2: "Ajustes" solo lo ve el admin del CRM (el backend igual rechaza al resto).
+  const { user } = useAuth()
   // Fase 3.8, decisión de Walter: el badge va SOLO acá, no en el título de
   // la pestaña. El título cuenta no leídos (Fase 2.11) y eso significa "te
   // escribieron", un evento externo y urgente; un recordatorio es
@@ -50,6 +52,11 @@ function NavLinks() {
           <Badge className="h-4 min-w-4 px-1 text-[10px] tabular-nums">{pendientesDeAccion}</Badge>
         )}
       </NavLink>
+      {user?.crm_rol === "ADMIN_CRM" && (
+        <NavLink to="/ajustes" className={linkClass}>
+          Ajustes
+        </NavLink>
+      )}
     </nav>
   )
 }
