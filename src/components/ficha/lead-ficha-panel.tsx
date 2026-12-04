@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useSetLeadStage, useUpdateLead } from "@/hooks/use-lead-actions"
 import { useLead } from "@/hooks/use-leads"
 import { useMeetings } from "@/hooks/use-meetings"
-import { origenCompleto, stageLabel } from "@/lib/lead-format"
+import { displayNameFor, initialsFor, origenCompleto, stageColorClass, stageLabel } from "@/lib/lead-format"
 import type { LeadStage, LeadUpdatePayload } from "@/lib/types"
 
 const STAGE_OPTIONS: LeadStage[] = ["NEW", "QUALIFY", "PITCH", "SCHEDULING", "BOOKED", "HANDOFF", "OPTED_OUT", "CLOSED"]
@@ -35,7 +35,24 @@ export function LeadFichaPanel({ leadId, onClose }: { leadId: number; onClose: (
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-        <p className="text-sm font-medium">Ficha del lead</p>
+        {lead ? (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className={`grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold text-white shadow-sm ring-2 ring-card ${stageColorClass(lead.stage)}`}
+              aria-hidden
+            >
+              {initialsFor(displayNameFor(lead))}
+            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-sm font-semibold tracking-tight">{displayNameFor(lead)}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {[lead.company, stageLabel(lead.stage)].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm font-medium">Ficha del lead</p>
+        )}
         <button
           type="button"
           onClick={onClose}
@@ -54,9 +71,9 @@ export function LeadFichaPanel({ leadId, onClose }: { leadId: number; onClose: (
             ))}
           </div>
         ) : (
-          <div className="flex flex-col gap-4 p-3">
+          <div className="flex flex-col gap-3 p-3">
             {lead.es_cliente && (
-              <div className="flex flex-col gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-2 text-sm text-emerald-700 dark:text-emerald-400">
+              <div className="flex flex-col gap-1.5 rounded-xl border border-success/25 bg-success/10 px-3 py-2.5 text-sm text-success">
                 <div className="flex items-center gap-2">
                   <BadgeCheck className="h-4 w-4 shrink-0" />
                   <span>
@@ -95,7 +112,7 @@ export function LeadFichaPanel({ leadId, onClose }: { leadId: number; onClose: (
               </div>
             )}
 
-            <section className="flex flex-col gap-1">
+            <section className="flex flex-col gap-1.5 rounded-xl border border-border bg-card/60 p-2.5 shadow-xs">
               <h3 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Etapa</h3>
               <div className="px-2">
                 <SelectNative
@@ -114,12 +131,12 @@ export function LeadFichaPanel({ leadId, onClose }: { leadId: number; onClose: (
               </div>
             </section>
 
-            <section className="flex flex-col gap-1">
+            <section className="flex flex-col gap-1.5 rounded-xl border border-border bg-card/60 p-2.5 shadow-xs">
               <h3 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Origen</h3>
               <p className="px-2 text-sm">{origenCompleto(lead.origen, lead.campana)}</p>
             </section>
 
-            <section className="flex flex-col gap-0.5">
+            <section className="flex flex-col gap-0.5 rounded-xl border border-border bg-card/60 p-2.5 shadow-xs">
               <h3 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Contacto</h3>
               <InlineField label="Email" value={lead.email} onSave={(v) => save("email", v as string)} />
               <InlineField label="Empresa" value={lead.company} onSave={(v) => save("company", v as string)} />
@@ -127,7 +144,7 @@ export function LeadFichaPanel({ leadId, onClose }: { leadId: number; onClose: (
               <InlineField label="Ciudad" value={lead.city} onSave={(v) => save("city", v as string)} />
             </section>
 
-            <section className="flex flex-col gap-0.5">
+            <section className="flex flex-col gap-0.5 rounded-xl border border-border bg-card/60 p-2.5 shadow-xs">
               <h3 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Calificación</h3>
               <InlineField
                 label="Cantidad de consorcios"
@@ -151,7 +168,7 @@ export function LeadFichaPanel({ leadId, onClose }: { leadId: number; onClose: (
               <InlineField label="Score" value={lead.score} type="number" onSave={(v) => save("score", (v as number) ?? 0)} />
             </section>
 
-            <section className="flex flex-col gap-1">
+            <section className="flex flex-col gap-1.5 rounded-xl border border-border bg-card/60 p-2.5 shadow-xs">
               <div className="flex items-center justify-between px-2">
                 <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Demos</h3>
                 <CreateMeetingDialog leadId={leadId} leadEmail={lead.email} />

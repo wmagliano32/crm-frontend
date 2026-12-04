@@ -1,9 +1,12 @@
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Badge } from "@/components/ui/badge"
+import { Campo as CampoBase } from "@/components/ui/campo"
 import { Input } from "@/components/ui/input"
+import { FilaInterruptor, OpcionTarjeta } from "@/components/ui/interruptor"
 import { SelectNative } from "@/components/ui/select-native"
+import { Textarea } from "@/components/ui/textarea"
 import {
   useAprobarFicha,
   useCalidadCopiloto,
@@ -36,7 +39,7 @@ export function AjustesPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-3xl flex-col gap-8 p-4 md:p-6">
         <div>
-          <h1 className="text-lg font-semibold">Ajustes del CRM</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Ajustes del CRM</h1>
           <p className="text-sm text-muted-foreground">
             Cómo entran las consultas nuevas, quién las atiende y cuándo se avisa si tardan.
           </p>
@@ -52,10 +55,10 @@ export function AjustesPage() {
 
 function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion?: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
+    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div>
-        <h2 className="text-sm font-semibold">{titulo}</h2>
-        {descripcion && <p className="text-xs text-muted-foreground">{descripcion}</p>}
+        <h2 className="text-sm font-semibold tracking-tight">{titulo}</h2>
+        {descripcion && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{descripcion}</p>}
       </div>
       {children}
     </section>
@@ -64,12 +67,9 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 
 function Campo({ id, etiqueta, children }: { id: string; etiqueta: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
-        {etiqueta}
-      </label>
+    <CampoBase htmlFor={id} etiqueta={etiqueta}>
       {children}
-    </div>
+    </CampoBase>
   )
 }
 
@@ -107,43 +107,28 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
   return (
     <>
       <Seccion titulo="Primer contacto" descripcion="Qué recibe quien escribe por primera vez y no es cliente.">
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="modo"
-            className="mt-1"
-            checked={f.modo_primer_contacto === "BOT"}
-            onChange={() => cambiar("modo_primer_contacto", "BOT")}
+        <div role="radiogroup" aria-label="Primer contacto" className="flex flex-col gap-2">
+          <OpcionTarjeta
+            titulo="El bot contesta con su menú"
+            descripcion="Como hasta ahora: opciones numeradas (cómo funciona, módulos, precios, demo)."
+            seleccionada={f.modo_primer_contacto === "BOT"}
+            onElegir={() => cambiar("modo_primer_contacto", "BOT")}
           />
-          <span>
-            <span className="font-medium">El bot contesta con su menú</span>
-            <span className="block text-xs text-muted-foreground">Como hasta ahora: opciones numeradas (cómo funciona, módulos, precios, demo).</span>
-          </span>
-        </label>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="modo"
-            className="mt-1"
-            checked={f.modo_primer_contacto === "ACUSE"}
-            onChange={() => cambiar("modo_primer_contacto", "ACUSE")}
+          <OpcionTarjeta
+            titulo="Un acuse corto y contesta una persona"
+            descripcion="El bot se calla en esa conversación y el lead queda a cargo de quien le toque. Si tarda, salta la alarma."
+            seleccionada={f.modo_primer_contacto === "ACUSE"}
+            onElegir={() => cambiar("modo_primer_contacto", "ACUSE")}
           />
-          <span>
-            <span className="font-medium">Un acuse corto y contesta una persona</span>
-            <span className="block text-xs text-muted-foreground">
-              El bot se calla en esa conversación y el lead queda a cargo de quien le toque. Si tarda, salta la alarma.
-            </span>
-          </span>
-        </label>
+        </div>
         <Campo id="aj-acuse" etiqueta="Texto del acuse">
-          <textarea
+          <Textarea
             id="aj-acuse"
             value={f.texto_acuse}
             onChange={(e) => cambiar("texto_acuse", e.target.value)}
             rows={3}
             maxLength={600}
             disabled={f.modo_primer_contacto !== "ACUSE"}
-            className="resize-y rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
           />
         </Campo>
       </Seccion>
@@ -152,20 +137,14 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
         titulo="Reparto"
         descripcion="Cada prospecto nuevo se le asigna por turno a un comercial activo (ni el admin ni soporte entran en el turno). Asignar no calla al bot."
       >
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={f.reparto_activo} onCheckedChange={(v) => cambiar("reparto_activo", v === true)} />
-          Repartir los leads nuevos por turno
-        </label>
+        <FilaInterruptor titulo="Repartir los leads nuevos por turno" checked={f.reparto_activo} onCheckedChange={(v) => cambiar("reparto_activo", v)} />
       </Seccion>
 
       <Seccion
         titulo="Alarma por demora"
         descripcion="Avisa cuando un prospecto escribió y nadie del equipo le contestó. Cuenta solo minutos hábiles: de lunes a viernes, dentro del horario."
       >
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={f.alarma_activa} onCheckedChange={(v) => cambiar("alarma_activa", v === true)} />
-          Avisar por demora
-        </label>
+        <FilaInterruptor titulo="Avisar por demora" checked={f.alarma_activa} onCheckedChange={(v) => cambiar("alarma_activa", v)} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Campo id="aj-dueno" etiqueta="Avisar al dueño (min)">
             <Input id="aj-dueno" type="number" min={1} value={f.alarma_minutos_dueno} onChange={(e) => cambiar("alarma_minutos_dueno", numero(e.target.value))} />
@@ -189,10 +168,7 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
         titulo="Seguimiento"
         descripcion="Arma la lista de prospectos para retomar (página Seguimiento) y avisa una vez por día hábil. Nunca manda mensajes."
       >
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={f.seguimiento_activo} onCheckedChange={(v) => cambiar("seguimiento_activo", v === true)} />
-          Seguimiento encendido
-        </label>
+        <FilaInterruptor titulo="Seguimiento encendido" checked={f.seguimiento_activo} onCheckedChange={(v) => cambiar("seguimiento_activo", v)} />
         <div className="grid grid-cols-2 gap-3">
           <Campo id="aj-silencio" etiqueta="Se considera que se calló después de (días hábiles)">
             <Input id="aj-silencio" type="number" min={1} max={15} value={f.seguimiento_dias_silencio} onChange={(e) => cambiar("seguimiento_dias_silencio", numero(e.target.value))} />
@@ -207,10 +183,7 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
         titulo="Copiloto del vendedor"
         descripcion="Lee cada conversación con un prospecto y le sugiere a quien atiende un resumen, el próximo paso y un borrador. Nunca manda nada solo. Solo funciona con una ficha comercial aprobada."
       >
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={f.copiloto_activo} onCheckedChange={(v) => cambiar("copiloto_activo", v === true)} />
-          Copiloto encendido
-        </label>
+        <FilaInterruptor titulo="Copiloto encendido" checked={f.copiloto_activo} onCheckedChange={(v) => cambiar("copiloto_activo", v)} />
         <div className="grid grid-cols-2 gap-3">
           <Campo id="aj-tope" etiqueta="Tope de gasto por mes (USD)">
             <Input
@@ -241,12 +214,13 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
       </Seccion>
 
       {guardar.isError && <p className="text-sm text-destructive">{apiErrorMessage(guardar.error, "No se pudo guardar.")}</p>}
-      <div className="flex items-center gap-3">
+      <div className="glass sticky bottom-0 -mx-1 flex items-center gap-3 rounded-xl border border-border/70 px-4 py-3 shadow-md">
         <Button onClick={() => guardar.mutate(f)} disabled={guardar.isPending || !hayCambios}>
           {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           Guardar ajustes
         </Button>
-        {guardar.isSuccess && !hayCambios && <span className="text-xs text-muted-foreground">Guardado.</span>}
+        {hayCambios && <span className="text-xs text-muted-foreground">Hay cambios sin guardar.</span>}
+        {guardar.isSuccess && !hayCambios && <span className="text-xs text-success">Guardado.</span>}
       </div>
     </>
   )
@@ -285,7 +259,7 @@ function FilaRegla({ regla, onEditar }: { regla: ReglaOrigen; onEditar: () => vo
   const borrar = useBorrarReglaOrigen()
   const [confirmando, setConfirmando] = useState(false)
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-border p-2.5 text-sm">
+    <div className="flex items-start gap-2 rounded-xl border border-border bg-card/60 p-3 text-sm">
       <div className="min-w-0 flex-1">
         <p className="font-medium">
           {origenLabel(regla.origen)} · {regla.campana} {!regla.activa && <span className="text-xs text-muted-foreground">(apagada)</span>}
@@ -347,10 +321,7 @@ function FormularioRegla({ regla, onListo }: { regla: ReglaOrigen | null; onList
           </SelectNative>
         </Campo>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox checked={activa} onCheckedChange={(v) => setActiva(v === true)} />
-        Activa
-      </label>
+      <FilaInterruptor titulo="Activa" descripcion="Si se apaga, la frase deja de asignar esta campaña." checked={activa} onCheckedChange={setActiva} />
       {guardar.isError && <p className="text-xs text-destructive">{apiErrorMessage(guardar.error, "No se pudo guardar.")}</p>}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={!frase.trim() || !campana.trim() || guardar.isPending}>
@@ -400,17 +371,17 @@ function FichaComercialSeccion() {
               key={ficha.id}
               type="button"
               onClick={() => setElegida(ficha.id)}
-              className="flex items-start gap-2 rounded-lg border border-border p-2.5 text-left text-sm hover:bg-muted/50"
+              className="flex items-start gap-2 rounded-xl border border-border bg-card/60 p-3 text-left text-sm transition-colors hover:bg-accent/50"
             >
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
                   Versión {ficha.version}{" "}
                   {ficha.activa ? (
-                    <span className="text-xs text-emerald-700">(en uso)</span>
+                    <Badge className="ml-1">En uso</Badge>
                   ) : ficha.aprobada ? (
-                    <span className="text-xs text-muted-foreground">(reemplazada)</span>
+                    <Badge variant="outline" className="ml-1">Reemplazada</Badge>
                   ) : (
-                    <span className="text-xs text-amber-700">(borrador)</span>
+                    <Badge variant="secondary" className="ml-1">Borrador</Badge>
                   )}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -484,13 +455,13 @@ function FormularioFicha({
         <p className="text-xs text-muted-foreground">Esta versión ya está aprobada y no se edita. Para cambiarla, hacé una versión nueva.</p>
       )}
       <Campo id="fi-contenido" etiqueta="Texto de la ficha">
-        <textarea
+        <Textarea
           id="fi-contenido"
           value={contenido}
           onChange={(e) => setContenido(e.target.value)}
           rows={18}
           readOnly={soloLectura}
-          className="resize-y rounded-lg border border-input bg-transparent px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="font-mono text-xs"
         />
       </Campo>
       <Campo id="fi-notas" etiqueta="Qué cambió en esta versión (opcional)">
@@ -538,18 +509,23 @@ function CalidadDelCopiloto() {
   const usados = (por.USADO ?? 0) + (por.EDITADO ?? 0)
   return (
     <Seccion titulo="Calidad del copiloto" descripcion={`Últimos ${data.dias} días.`}>
-      <ul className="grid gap-1 text-sm sm:grid-cols-2">
-        <li>Sugerencias: {data.sugerencias}</li>
-        <li>Con borrador: {data.con_borrador}</li>
-        <li>Usados tal cual: {por.USADO ?? 0}</li>
-        <li>Usados con cambios: {por.EDITADO ?? 0}</li>
-        <li>Descartados: {por.DESCARTADO ?? 0}</li>
-        <li>Ignorados (se escribió otra cosa): {por.IGNORADO ?? 0}</li>
-        <li>Pendientes: {por.PENDIENTE ?? 0}</li>
-        <li>
-          Datos aceptados: {data.datos_aceptados} de {data.datos_propuestos}
-        </li>
-      </ul>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          ["Sugerencias", data.sugerencias],
+          ["Con borrador", data.con_borrador],
+          ["Usados tal cual", por.USADO ?? 0],
+          ["Usados con cambios", por.EDITADO ?? 0],
+          ["Descartados", por.DESCARTADO ?? 0],
+          ["Ignorados", por.IGNORADO ?? 0],
+          ["Pendientes", por.PENDIENTE ?? 0],
+          ["Datos aceptados", `${data.datos_aceptados}/${data.datos_propuestos}`],
+        ].map(([etiqueta, valor]) => (
+          <div key={etiqueta} className="rounded-xl border border-border bg-card/60 px-3 py-2.5">
+            <p className="text-lg font-semibold tabular-nums">{valor}</p>
+            <p className="text-[11px] text-muted-foreground">{etiqueta}</p>
+          </div>
+        ))}
+      </div>
       {data.con_borrador > 0 && (
         <p className="text-xs text-muted-foreground">
           Se usó el {Math.round((usados / data.con_borrador) * 100)} % de los borradores.
