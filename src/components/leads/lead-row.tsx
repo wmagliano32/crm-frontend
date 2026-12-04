@@ -8,8 +8,10 @@ import {
   etiquetaLabel,
   formatRelativeTime,
   initialsFor,
+  demoraEnFila,
   lastMessagePreview,
   motivoPerdidaLabel,
+  origenCompleto,
   stageColorClass,
 } from "@/lib/lead-format"
 import type { Lead } from "@/lib/types"
@@ -25,11 +27,14 @@ export function LeadRow({
   isSelected,
   isArchived,
   onClick,
+  ahora,
 }: {
   lead: Lead
   isSelected?: boolean
   isArchived: boolean
   onClick?: () => void
+  // CRM Tanda 2: la hora actual en ms, un solo reloj para toda la lista (un temporizador por fila no escala).
+  ahora: number
 }) {
   const name = displayNameFor(lead)
   // Fase 3.1, diseño aprobado: el punto azul de "esperando respuesta" se
@@ -45,6 +50,8 @@ export function LeadRow({
   // distingue "perdido con motivo" de cualquier otro CLOSED viejo.
   const lostReason = lead.stage === "CLOSED" ? motivoPerdidaLabel(lead.motivo_perdida) : ""
   const preview = lastMessagePreview(lead)
+  // CRM Tanda 2: pista visual de que alguien espera a una persona.
+  const demora = demoraEnFila(lead.esperando_persona_desde, ahora)
 
   return (
     // role="button", no <button>: el menú de acciones de abajo también
@@ -172,6 +179,23 @@ export function LeadRow({
           </p>
         ) : (
           <p className="truncate text-sm italic text-muted-foreground/60">Sin respuesta del lead</p>
+        )}
+
+        {(demora || lead.origen) && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+            {demora && (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0 font-medium",
+                  demora.urgente ? "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200" : "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+                )}
+                title="Desde el último mensaje del contacto, sin respuesta de una persona"
+              >
+                Sin responder hace {demora.texto}
+              </span>
+            )}
+            {lead.origen && <span className="text-muted-foreground">{origenCompleto(lead.origen, lead.campana)}</span>}
+          </div>
         )}
 
         {(etiquetas.length > 0 || lead.notes_count > 0) && (

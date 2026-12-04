@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useSetLeadStage, useUpdateLead } from "@/hooks/use-lead-actions"
 import { useLead } from "@/hooks/use-leads"
 import { useMeetings } from "@/hooks/use-meetings"
-import { stageLabel } from "@/lib/lead-format"
+import { origenCompleto, stageLabel } from "@/lib/lead-format"
 import type { LeadStage, LeadUpdatePayload } from "@/lib/types"
 
 const STAGE_OPTIONS: LeadStage[] = ["NEW", "QUALIFY", "PITCH", "SCHEDULING", "BOOKED", "HANDOFF", "OPTED_OUT", "CLOSED"]
@@ -112,6 +112,11 @@ export function LeadFichaPanel({ leadId, onClose }: { leadId: number; onClose: (
                 </SelectNative>
                 {stageMutation.isError && <p className="mt-1 text-xs text-destructive">No se pudo cambiar la etapa.</p>}
               </div>
+            </section>
+
+            <section className="flex flex-col gap-1">
+              <h3 className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Origen</h3>
+              <p className="px-2 text-sm">{origenCompleto(lead.origen, lead.campana)}</p>
             </section>
 
             <section className="flex flex-col gap-0.5">

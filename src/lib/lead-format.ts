@@ -1,4 +1,4 @@
-import type { EtiquetaSeguimiento, LeadStage, MotivoPerdida } from "@/lib/types"
+import type { EtiquetaSeguimiento, LeadStage, MotivoPerdida, OrigenLead } from "@/lib/types"
 
 export function formatRelativeTime(iso: string | null): string {
   if (!iso) return ""
@@ -50,6 +50,43 @@ export function lastMessagePreview(lead: {
   const texto = (lead.last_message_text ?? "").trim() || attachmentPreviewLabel(lead.last_message_attachment_type)
   if (lead.last_message_author === "contacto") return { prefijo: null, texto }
   return { prefijo: lead.last_message_author === "bot" ? "Bot" : lead.last_message_author, texto }
+}
+
+// CRM Tanda 2: de dónde llegó el lead.
+const ORIGEN_LABEL: Record<OrigenLead, string> = {
+  META: "Anuncio de Meta",
+  GOOGLE: "Anuncio de Google",
+  WEB: "Formulario web",
+  REFERIDO: "Referido",
+  MANUAL: "Alta manual",
+  IMPORTADO: "Importado",
+  DIRECTO: "Directo",
+}
+
+export const ORIGENES: OrigenLead[] = ["META", "GOOGLE", "WEB", "REFERIDO", "MANUAL", "IMPORTADO", "DIRECTO"]
+
+export function origenLabel(origen: string | null | undefined): string {
+  if (!origen) return "Sin dato"
+  return ORIGEN_LABEL[origen as OrigenLead] ?? origen
+}
+
+// "Meta · Contabilidad", o solo "Anuncio de Meta" si no hay campaña.
+export function origenCompleto(origen: string | null | undefined, campana: string | null | undefined): string {
+  const base = origenLabel(origen)
+  return campana ? `${base} · ${campana}` : base
+}
+
+// CRM Tanda 2: cuánto lleva esperando una respuesta de una persona. Se muestra
+// recién a partir de 10 minutos (antes no es una demora) y se pone rojo a los
+// 30. Es tiempo corrido, no de horario hábil: la alarma de verdad (push) corre
+// en el servidor; esto es solo la pista visual de la fila.
+export function demoraEnFila(desdeIso: string | null | undefined, ahoraMs: number): { texto: string; urgente: boolean } | null {
+  if (!desdeIso) return null
+  const minutos = Math.floor((ahoraMs - new Date(desdeIso).getTime()) / 60_000)
+  if (minutos < 10) return null
+  const texto =
+    minutos < 60 ? `${minutos} min` : minutos < 60 * 24 ? `${Math.floor(minutos / 60)} h` : `${Math.floor(minutos / 1440)} d`
+  return { texto, urgente: minutos >= 30 }
 }
 
 export function initialsFor(name: string): string {

@@ -77,6 +77,11 @@ export interface Lead {
   main_pain: string
   tags: string[]
   etiquetas_seguimiento: EtiquetaSeguimiento[]
+  // CRM Tanda 2: de dónde llegó ("" = sin dato: los anteriores a la Tanda 2) y
+  // desde cuándo espera una respuesta de una PERSONA (el bot no cuenta); null si no espera.
+  origen: OrigenLead | ""
+  campana: string
+  esperando_persona_desde: string | null
   es_cliente: boolean
   stage: LeadStage
   // Fase 2.8: obligatorio al marcar el lead como perdido (stage=CLOSED
@@ -419,8 +424,35 @@ export interface ClienteSugerido {
 // vínculo (checkbox tildado). Sin él, el backend re-chequea el teléfono
 // por su cuenta y decide entre TELEFONO_COMPARTIDO, REVISAR_CLIENTE o
 // nada — ver LeadCreateSerializer.create.
+export type OrigenLead = "META" | "GOOGLE" | "WEB" | "REFERIDO" | "MANUAL" | "IMPORTADO" | "DIRECTO"
+
+// CRM Tanda 2: ajustes del CRM (GET/PATCH /api/sales/ajustes/, solo admin) y reglas de origen.
+export interface AjustesCrm {
+  reparto_activo: boolean
+  modo_primer_contacto: "BOT" | "ACUSE"
+  texto_acuse: string
+  alarma_activa: boolean
+  alarma_minutos_dueno: number
+  alarma_minutos_admin: number
+  alarma_hora_desde: number
+  alarma_hora_hasta: number
+  alarma_max_horas: number
+  updated_at: string
+}
+
+export interface ReglaOrigen {
+  id: number
+  frase: string
+  origen: OrigenLead
+  campana: string
+  activa: boolean
+  orden: number
+}
+
 export interface CreateLeadPayload {
   phone: string
+  origen?: OrigenLead
+  campana?: string
   name: string
   email?: string
   company?: string

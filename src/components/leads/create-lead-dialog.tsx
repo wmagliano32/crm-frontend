@@ -12,10 +12,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { SelectNative } from "@/components/ui/select-native"
 import { useCreateLead } from "@/hooks/use-lead-actions"
 import { ApiError, apiErrorMessage } from "@/lib/api-client"
+import { ORIGENES, origenLabel } from "@/lib/lead-format"
 import { checkLeadPhone } from "@/lib/leads-api"
-import type { ClienteMatch, CreateLeadPayload, LeadExistente } from "@/lib/types"
+import type { ClienteMatch, CreateLeadPayload, LeadExistente, OrigenLead } from "@/lib/types"
 
 interface CreateLeadDialogProps {
   open: boolean
@@ -43,6 +45,9 @@ export function CreateLeadDialog({ open, onOpenChange }: CreateLeadDialogProps) 
   const [unitsCount, setUnitsCount] = useState("")
   const [currentSystem, setCurrentSystem] = useState("")
   const [mainPain, setMainPain] = useState("")
+  // CRM Tanda 2: de dónde viene. "Directo" y "Importado" los pone el sistema solo.
+  const [origen, setOrigen] = useState<OrigenLead>("MANUAL")
+  const [campana, setCampana] = useState("")
 
   const [clienteMatch, setClienteMatch] = useState<ClienteMatch | null>(null)
   // Solo aplica al caso "match" (candidato único). Arranca TILDADO: si el
@@ -166,6 +171,8 @@ export function CreateLeadDialog({ open, onOpenChange }: CreateLeadDialogProps) 
     if (units !== null) payload.units_count = units
     if (currentSystem.trim()) payload.current_system = currentSystem.trim()
     if (mainPain.trim()) payload.main_pain = mainPain.trim()
+    payload.origen = origen
+    if (campana.trim()) payload.campana = campana.trim()
     // Solo con confirmación explícita. Sin usuario_id el backend vuelve a
     // mirar el teléfono y decide solo: colisión → cliente sin vincular +
     // TELEFONO_COMPARTIDO; candidato único → etiqueta REVISAR_CLIENTE.
@@ -346,6 +353,27 @@ export function CreateLeadDialog({ open, onOpenChange }: CreateLeadDialogProps) 
               Qué le duele hoy
             </label>
             <Input id="nl-main-pain" value={mainPain} onChange={(e) => setMainPain(e.target.value)} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="nl-origen" className="text-xs font-medium text-muted-foreground">
+                De dónde viene
+              </label>
+              <SelectNative id="nl-origen" value={origen} onChange={(e) => setOrigen(e.target.value as OrigenLead)}>
+                {ORIGENES.filter((o) => o !== "IMPORTADO").map((o) => (
+                  <option key={o} value={o}>
+                    {origenLabel(o)}
+                  </option>
+                ))}
+              </SelectNative>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="nl-campana" className="text-xs font-medium text-muted-foreground">
+                Campaña o quién lo refirió
+              </label>
+              <Input id="nl-campana" value={campana} onChange={(e) => setCampana(e.target.value)} maxLength={160} />
+            </div>
           </div>
 
           {leadExistente && (

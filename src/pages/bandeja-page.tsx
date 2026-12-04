@@ -13,11 +13,12 @@ import { LeadThreadPanel } from "@/components/thread/lead-thread-panel"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useNow } from "@/hooks/use-now"
 import { useAllScopeLeads, useArchivedScopeLeads, useDefaultScopeLeads } from "@/hooks/use-leads"
 import { useResizableWidth } from "@/hooks/use-resizable-width"
 import { useAuth } from "@/lib/auth-context"
-import { ALL_ETIQUETAS, displayNameFor, etiquetaLabel, stageLabel } from "@/lib/lead-format"
-import type { EtiquetaSeguimiento, Lead, LeadStage } from "@/lib/types"
+import { ALL_ETIQUETAS, displayNameFor, etiquetaLabel, ORIGENES, origenLabel, stageLabel } from "@/lib/lead-format"
+import type { EtiquetaSeguimiento, Lead, LeadStage, OrigenLead } from "@/lib/types"
 
 const ETAPAS: LeadStage[] = ["NEW", "QUALIFY", "PITCH", "SCHEDULING", "BOOKED", "HANDOFF", "OPTED_OUT", "CLOSED"]
 // Las que pone una persona y además las dos que pone el sistema solo.
@@ -121,15 +122,17 @@ export function BandejaPage() {
   // los fijados arriba, como en WhatsApp (cada uno fija los suyos).
   const [filtroEtapa, setFiltroEtapa] = useState<LeadStage | "">("")
   const [filtroEtiqueta, setFiltroEtiqueta] = useState<EtiquetaSeguimiento | "">("")
+  const [filtroOrigen, setFiltroOrigen] = useState<OrigenLead | "SIN_DATO" | "">("")
   const baseRows = tab === "pendientes" ? pendientes : tab === "mios" ? mios : tab === "archivados" ? archivados : todos
   const rows = useMemo(() => {
     const filtradas = baseRows.filter(
       (lead) =>
         (!filtroEtapa || lead.stage === filtroEtapa) &&
-        (!filtroEtiqueta || (lead.etiquetas_seguimiento ?? []).includes(filtroEtiqueta))
+        (!filtroEtiqueta || (lead.etiquetas_seguimiento ?? []).includes(filtroEtiqueta)) &&
+        (!filtroOrigen || (filtroOrigen === "SIN_DATO" ? !lead.origen : lead.origen === filtroOrigen))
     )
     return [...filtradas.filter((lead) => lead.fijado), ...filtradas.filter((lead) => !lead.fijado)]
-  }, [baseRows, filtroEtapa, filtroEtiqueta])
+  }, [baseRows, filtroEtapa, filtroEtiqueta, filtroOrigen])
   const activeQueryResult = tab === "todos" ? allScope : tab === "archivados" ? archivedScope : defaultScope
 
   const counts = {
@@ -161,6 +164,8 @@ export function BandejaPage() {
   }, [totalUnread])
 
   const hasSelection = selectedLeadId !== null
+  // CRM Tanda 2: un solo reloj (cada minuto) para el "Sin responder hace…" de todas las filas.
+  const ahora = useNow(60_000).getTime()
 
   // Fase 3.1, diseño aprobado: anchos ajustables en escritorio, persistidos
   // por separado (lista↔hilo y hilo↔ficha son bordes independientes).
@@ -210,7 +215,7 @@ export function BandejaPage() {
 
         <div className="shrink-0 border-b border-border p-2">
           <LeadsTabs value={tab} onChange={setTab} counts={counts} />
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
             <select
               value={filtroEtapa}
               onChange={(e) => setFiltroEtapa(e.target.value as LeadStage | "")}
@@ -237,6 +242,20 @@ export function BandejaPage() {
                 </option>
               ))}
             </select>
+            <select
+              value={filtroOrigen}
+              onChange={(e) => setFiltroOrigen(e.target.value as OrigenLead | "SIN_DATO" | "")}
+              aria-label="Filtrar por origen"
+              className="h-7 min-w-0 flex-1 rounded-md border border-input bg-transparent px-1.5 text-xs"
+            >
+              <option value="">Todos los orígenes</option>
+              {ORIGENES.map((origen) => (
+                <option key={origen} value={origen}>
+                  {origenLabel(origen)}
+                </option>
+              ))}
+              <option value="SIN_DATO">Sin dato</option>
+            </select>
           </div>
         </div>
 
@@ -255,6 +274,7 @@ export function BandejaPage() {
                 isSelected={lead.id === selectedLeadId}
                 isArchived={tab === "archivados"}
                 onClick={() => navigate(`/bandeja/${lead.id}${location.search}`)}
+                ahora={ahora}
               />
             ))
           )}
