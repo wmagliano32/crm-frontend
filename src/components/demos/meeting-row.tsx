@@ -5,7 +5,7 @@ import { CancelMeetingDialog } from "@/components/demos/cancel-meeting-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { useRetryMeetingLink, useSetMeetingLink } from "@/hooks/use-meetings"
+import { useMarcarMeeting, useRetryMeetingLink, useSetMeetingLink } from "@/hooks/use-meetings"
 import { formatMeetingDateTime, meetingStatusColorClass, meetingStatusLabel } from "@/lib/meeting-format"
 import type { Meeting } from "@/lib/types"
 
@@ -22,6 +22,9 @@ export function MeetingRow({ meeting }: { meeting: Meeting }) {
   const [linkError, setLinkError] = useState<string | null>(null)
   const retryMutation = useRetryMeetingLink()
   const setLinkMutation = useSetMeetingLink()
+  const marcar = useMarcarMeeting()
+  // Ya empezó y no se canceló: se puede marcar (o corregir la marca).
+  const sePuedeMarcar = meeting.display_status === "DONE" || meeting.display_status === "HELD" || meeting.display_status === "NO_SHOW"
 
   const hasLink = Boolean(meeting.meeting_url)
   const canManageLink = isActionable(meeting) && !hasLink
@@ -105,6 +108,26 @@ export function MeetingRow({ meeting }: { meeting: Meeting }) {
               Ver en Calendar
             </a>
           </Button>
+        )}
+        {sePuedeMarcar && (
+          <>
+            <Button
+              size="sm"
+              variant={meeting.display_status === "HELD" ? "default" : "outline"}
+              disabled={marcar.isPending}
+              onClick={() => marcar.mutate({ meetingId: meeting.id, resultado: "HELD" })}
+            >
+              Se hizo
+            </Button>
+            <Button
+              size="sm"
+              variant={meeting.display_status === "NO_SHOW" ? "destructive" : "outline"}
+              disabled={marcar.isPending}
+              onClick={() => marcar.mutate({ meetingId: meeting.id, resultado: "NO_SHOW" })}
+            >
+              No vino
+            </Button>
+          </>
         )}
         {isActionable(meeting) && <CancelMeetingDialog meeting={meeting} />}
       </div>

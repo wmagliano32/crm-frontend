@@ -33,6 +33,11 @@ export function cancelMeeting(meetingId: number, notificar: boolean): Promise<Ca
   })
 }
 
+// CRM Tanda 6: la persona marca cómo terminó la demo.
+export function marcarMeeting(meetingId: number, resultado: "HELD" | "NO_SHOW"): Promise<{ ok: boolean; meeting: Meeting }> {
+  return apiFetch(`/api/sales/meetings/${meetingId}/marcar/`, { method: "POST", body: { resultado } })
+}
+
 export function retryMeetingLink(meetingId: number): Promise<{ ok: boolean; queued: boolean }> {
   return apiFetch(`/api/sales/meetings/${meetingId}/retry-link/`, { method: "POST" })
 }

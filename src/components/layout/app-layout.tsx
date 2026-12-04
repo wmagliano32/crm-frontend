@@ -1,4 +1,4 @@
-import { CalendarClock, Clock, Inbox, LogOut, PanelLeftClose, PanelLeftOpen, Repeat, Search, Settings } from "lucide-react"
+import { CalendarClock, Clock, Columns3, Inbox, LogOut, PanelLeftClose, PanelLeftOpen, Repeat, Search, Settings } from "lucide-react"
 import { useEffect, useState } from "react"
 import { NavLink, Outlet } from "react-router-dom"
 import { EnVivoAviso } from "@/components/layout/en-vivo-aviso"
@@ -40,6 +40,7 @@ function useDestinos(): Destino[] {
   const paraRetomar = seguimiento?.pendientes ?? 0
   const destinos: Destino[] = [
     { to: "/", label: "Bandeja", icono: Inbox, end: true },
+    { to: "/embudo", label: "Embudo", icono: Columns3 },
     { to: "/demos", label: "Demos", icono: CalendarClock },
     { to: "/seguimiento", label: "Seguimiento", icono: Repeat, contador: paraRetomar },
     { to: "/recordatorios", label: "Recordatorios", icono: Clock, contador: pendientesDeAccion },

@@ -14,7 +14,11 @@ export function DemosPage() {
   const { upcoming, past } = useMemo(() => {
     const all = meetings ?? []
     const upcomingList = all.filter(isUpcoming).sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
-    const pastList = all.filter((m) => !isUpcoming(m)).sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at))
+    // CRM Tanda 6: primero las que ya pasaron y nadie marcó ("Para marcar").
+    const sinMarcar = (m: Meeting) => (m.display_status === "DONE" ? 0 : 1)
+    const pastList = all
+      .filter((m) => !isUpcoming(m))
+      .sort((a, b) => sinMarcar(a) - sinMarcar(b) || b.scheduled_at.localeCompare(a.scheduled_at))
     return { upcoming: upcomingList, past: pastList }
   }, [meetings])
 

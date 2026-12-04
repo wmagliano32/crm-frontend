@@ -358,7 +358,8 @@ export interface SendMessageResponse {
 // scheduled_at+duration contra "ahora", ya resuelto server-side, mismo
 // criterio que unread en la 2.11). Usar SIEMPRE display_status para la
 // UI, status solo si hace falta el valor "real" guardado en la base.
-export type MeetingStatus = "SCHEDULED" | "CONFIRMED" | "CANCELLED"
+// CRM Tanda 6: HELD (se hizo) y NO_SHOW (no vino) los marca una persona.
+export type MeetingStatus = "SCHEDULED" | "CONFIRMED" | "CANCELLED" | "HELD" | "NO_SHOW"
 export type MeetingDisplayStatus = MeetingStatus | "DONE"
 
 export interface MeetingLead {

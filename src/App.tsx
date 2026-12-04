@@ -9,6 +9,7 @@ import { AjustesPage } from "@/pages/ajustes-page"
 import { SeguimientoPage } from "@/pages/seguimiento-page"
 import { BandejaPage } from "@/pages/bandeja-page"
 import { DemosPage } from "@/pages/demos-page"
+import { EmbudoPage } from "@/pages/embudo-page"
 import { LoginPage } from "@/pages/login-page"
 import { RecordatoriosPage } from "@/pages/recordatorios-page"
 
@@ -35,6 +36,7 @@ export default function App() {
                   <Route path="/" element={<BandejaPage />} />
                   <Route path="/bandeja/:leadId" element={<BandejaPage />} />
                   <Route path="/bandeja/:leadId/ficha" element={<BandejaPage />} />
+                  <Route path="/embudo" element={<EmbudoPage />} />
                   <Route path="/demos" element={<DemosPage />} />
                   <Route path="/seguimiento" element={<SeguimientoPage />} />
                   <Route path="/recordatorios" element={<RecordatoriosPage />} />

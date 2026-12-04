@@ -21,7 +21,10 @@ export function formatMeetingDateTime(iso: string): string {
 const STATUS_LABEL: Record<MeetingDisplayStatus, string> = {
   SCHEDULED: "Agendada",
   CONFIRMED: "Confirmada",
-  DONE: "Realizada",
+  // DONE: ya pasó y nadie la marcó todavía.
+  DONE: "Para marcar",
+  HELD: "Se hizo",
+  NO_SHOW: "No vino",
   CANCELLED: "Cancelada",
 }
 
@@ -36,7 +39,11 @@ export function meetingStatusColorClass(status: MeetingDisplayStatus): string {
     case "SCHEDULED":
       return "bg-blue-500/15 text-blue-700 dark:text-blue-400"
     case "DONE":
-      return "bg-muted text-muted-foreground"
+      return "bg-warning/15 text-warning"
+    case "HELD":
+      return "bg-success/15 text-success"
+    case "NO_SHOW":
+      return "bg-destructive/10 text-destructive"
     case "CANCELLED":
       return "bg-destructive/10 text-destructive"
   }
