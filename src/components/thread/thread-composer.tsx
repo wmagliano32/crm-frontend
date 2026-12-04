@@ -19,10 +19,20 @@ interface ThreadComposerProps {
   onSend: (text: string) => void
   onSendAttachment: (text: string, file: File) => void
   onSendTemplate: (templateLabel: string, templateKey: string, templateVars: Record<string, string>) => void
+  // CRM Tanda 4: borrador del copiloto. Cada "Usar borrador" trae un `n` nuevo, así
+  // se vuelve a cargar aunque el texto sea el mismo.
+  borradorExterno?: { n: number; texto: string } | null
 }
 
-export function ThreadComposer({ lead, now, onSend, onSendAttachment, onSendTemplate }: ThreadComposerProps) {
+export function ThreadComposer({ lead, now, onSend, onSendAttachment, onSendTemplate, borradorExterno }: ThreadComposerProps) {
   const [text, setText] = useState("")
+  const [ultimoBorrador, setUltimoBorrador] = useState(0)
+  // Ajuste de estado durante el render (patrón de React): no hace falta un efecto.
+  if (borradorExterno && borradorExterno.n !== ultimoBorrador) {
+    setUltimoBorrador(borradorExterno.n)
+    // Si ya había algo escrito no se pisa: el borrador va debajo.
+    setText(text.trim() ? `${text.trimEnd()}\n\n${borradorExterno.texto}` : borradorExterno.texto)
+  }
   const windowStatus = computeWindowStatus(lead.last_inbound_at, now)
 
   // CRM Tanda 1a: ya no hace falta "Pasar a HANDOFF" (mismo cambio en

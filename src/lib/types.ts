@@ -437,7 +437,89 @@ export interface AjustesCrm {
   alarma_hora_desde: number
   alarma_hora_hasta: number
   alarma_max_horas: number
+  // CRM Tanda 4: copiloto del vendedor.
+  copiloto_activo: boolean
+  copiloto_tope_mensual_usd: string
+  copiloto_max_llamadas_dia: number
+  copiloto_gastado_mes_usd: string
+  ficha_activa_version: number | null
   updated_at: string
+}
+
+// CRM Tanda 4: lo que sugiere el copiloto para un lead.
+export type ProximoPasoCopiloto =
+  | "RESPONDER"
+  | "MANDAR_PRECIO"
+  | "OFRECER_DEMO"
+  | "MANDAR_LINK_DEMO"
+  | "SEGUIMIENTO"
+  | "ESPERAR"
+  | "DAR_POR_PERDIDO"
+
+export interface DatoFichaSugerido {
+  campo: string
+  valor: string | number
+  evidencia: string
+  aceptado: boolean
+}
+
+export interface EtiquetaSugerida {
+  etiqueta: string
+  aceptada: boolean
+}
+
+export interface SugerenciaCopiloto {
+  id: number
+  resumen: string
+  proximo_paso: ProximoPasoCopiloto
+  proximo_paso_label: string
+  proximo_paso_motivo: string
+  borrador: string
+  sin_borrador_motivo: string
+  datos_ficha: DatoFichaSugerido[]
+  etiquetas: EtiquetaSugerida[]
+  accion_borrador: "" | "CARGADO" | "USADO" | "EDITADO" | "DESCARTADO" | "IGNORADO"
+  desactualizada: boolean
+  ficha_version: number | null
+  created_at: string
+}
+
+export interface SugerenciaDelLead {
+  copiloto_activo: boolean
+  sugerencia: SugerenciaCopiloto | null
+  // Solo después de "Actualizar".
+  estado?: string
+  motivo?: string
+}
+
+export interface FichaComercialResumen {
+  id: number
+  version: number
+  notas: string
+  aprobada: boolean
+  activa: boolean
+  aprobada_por_nombre: string | null
+  aprobada_at: string | null
+  created_at: string
+  largo: number
+}
+
+export interface FichaComercial extends FichaComercialResumen {
+  contenido: string
+}
+
+export interface CalidadCopiloto {
+  dias: number
+  sugerencias: number
+  con_borrador: number
+  sin_borrador: number
+  borrador_por_accion: Record<string, number>
+  datos_aceptados: number
+  datos_propuestos: number
+  gastado_mes_usd: string
+  tope_mensual_usd: string
+  llamadas_hoy: number
+  max_llamadas_dia: number
 }
 
 export interface ReglaOrigen {

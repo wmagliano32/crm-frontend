@@ -6,6 +6,7 @@ import { ThreadComposer } from "@/components/thread/thread-composer"
 import { ThreadHeader } from "@/components/thread/thread-header"
 import { LeadNotesPanel } from "@/components/thread/lead-notes-panel"
 import { LeadProgramadosPanel } from "@/components/thread/lead-programados-panel"
+import { SugerenciaCopilotoPanel } from "@/components/thread/sugerencia-copiloto"
 import { ThreadPendingBubble } from "@/components/thread/thread-pending-bubble"
 import { ThreadSeparator } from "@/components/thread/thread-separator"
 import { ThreadEmpty, ThreadError, ThreadSkeleton } from "@/components/thread/thread-states"
@@ -121,6 +122,8 @@ export function LeadThreadPanel({ leadId, onBack }: { leadId: number; onBack: ()
   const [atBottom, setAtBottom] = useState(true)
   // CRM Tanda 1b: buscar dentro del chat.
   const [buscando, setBuscando] = useState(false)
+  // CRM Tanda 4: borrador que el copiloto le pasa al cuadro de texto.
+  const [borrador, setBorrador] = useState<{ n: number; texto: string } | null>(null)
 
   // Fase 2.11, Paso 0 aprobado: inmediato al abrir el hilo, sin retardo
   // — este componente ya se remonta por lead (key={selectedLeadId} en
@@ -237,6 +240,10 @@ export function LeadThreadPanel({ leadId, onBack }: { leadId: number; onBack: ()
           solo el id: el aviso de ventana cerrada del diálogo se calcula
           desde last_inbound_at. */}
       {lead && <LeadProgramadosPanel lead={lead} />}
+      <SugerenciaCopilotoPanel
+        leadId={leadId}
+        onUsarBorrador={(texto) => setBorrador((previo) => ({ n: (previo?.n ?? 0) + 1, texto }))}
+      />
 
       <div className="relative min-h-0 flex-1">
         <div ref={containerRef} onScroll={handleScroll} className="h-full overflow-y-auto px-3 py-3">
@@ -310,7 +317,7 @@ export function LeadThreadPanel({ leadId, onBack }: { leadId: number; onBack: ()
       </div>
 
       {lead && (
-        <ThreadComposer lead={lead} now={now} onSend={send} onSendAttachment={sendAttachment} onSendTemplate={sendTemplate} />
+        <ThreadComposer lead={lead} now={now} onSend={send} onSendAttachment={sendAttachment} onSendTemplate={sendTemplate} borradorExterno={borrador} />
       )}
     </div>
   )
