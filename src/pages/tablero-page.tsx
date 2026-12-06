@@ -1,7 +1,10 @@
+import { Loader2 } from "lucide-react"
 import { useState } from "react"
+import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Segmentado } from "@/components/ui/segmentado"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useGuardarAjustes } from "@/hooks/use-ajustes"
 import { useCalidadAgente } from "@/hooks/use-agente"
 import { useTablero } from "@/hooks/use-tablero"
 import { useAuth } from "@/lib/auth-context"
@@ -239,6 +242,31 @@ const HERRAMIENTAS_AGENTE: Record<string, string> = {
   pasar_a_persona: "Pasó a una persona",
 }
 
+// CRM Tanda 3 (entrega D): apagar al agente desde acá, con confirmación. Volver a encenderlo es en Ajustes.
+function ApagarAgente() {
+  const guardar = useGuardarAjustes()
+  const [confirmando, setConfirmando] = useState(false)
+  if (!confirmando) {
+    return (
+      <Button size="sm" variant="outline" onClick={() => setConfirmando(true)}>
+        Apagar agente
+      </Button>
+    )
+  }
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span>¿Apagarlo? Deja de contestar ahora.</span>
+      <Button size="sm" variant="destructive" disabled={guardar.isPending} onClick={() => guardar.mutate({ agente_activo: false })}>
+        {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        Sí, apagar
+      </Button>
+      <Button size="sm" variant="ghost" disabled={guardar.isPending} onClick={() => setConfirmando(false)}>
+        No
+      </Button>
+    </div>
+  )
+}
+
 // CRM Tanda 3 (entrega B): cómo le va al agente que conversa. Sirve para ver dónde
 // falla y qué le falta a la ficha comercial. Solo lectura.
 function AgenteCalidadSeccion({ dias }: { dias: number }) {
@@ -252,11 +280,14 @@ function AgenteCalidadSeccion({ dias }: { dias: number }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-base font-semibold tracking-tight">Agente que conversa</h2>
-        <p className="text-sm text-muted-foreground">
-          {data.agente_activo ? "Está encendido." : "Está apagado."} Últimos {data.dias} días.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">Agente que conversa</h2>
+          <p className="text-sm text-muted-foreground">
+            {data.agente_activo ? "Está encendido." : "Está apagado."} Últimos {data.dias} días.
+          </p>
+        </div>
+        {data.agente_activo && <ApagarAgente />}
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Numero titulo="Conversaciones atendidas" valor={data.conversaciones_atendidas} pie={`${data.turnos} turnos`} />
