@@ -428,7 +428,21 @@ export interface ClienteSugerido {
 export type OrigenLead = "META" | "GOOGLE" | "WEB" | "REFERIDO" | "MANUAL" | "IMPORTADO" | "DIRECTO"
 
 // CRM Tanda 2: ajustes del CRM (GET/PATCH /api/sales/ajustes/, solo admin) y reglas de origen.
-export interface AjustesCrm {
+// CRM Tanda 3 (entrega D): lo del agente que conversa dentro de los ajustes. Los cuatro últimos son de solo lectura.
+export interface AjustesAgente {
+  agente_activo: boolean
+  agente_tope_mensual_usd: string
+  agente_max_llamadas_dia: number
+  agente_max_conversaciones_nuevas_dia: number | null
+  agente_solo_fuera_de_horario: boolean
+  agente_gastado_mes_usd: string
+  agente_llamadas_hoy: number
+  agente_conversaciones_nuevas_hoy: number
+  // Vacío si se puede encender; si no, el motivo en castellano.
+  agente_no_se_puede_encender: string
+}
+
+export interface AjustesCrm extends AjustesAgente {
   reparto_activo: boolean
   modo_primer_contacto: "BOT" | "ACUSE"
   texto_acuse: string

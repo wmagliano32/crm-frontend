@@ -20,7 +20,11 @@ export function useGuardarAjustes() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (cambios: Partial<Omit<AjustesCrm, "updated_at">>) => guardarAjustes(cambios),
-    onSuccess: (guardados) => queryClient.setQueryData(AJUSTES, guardados),
+    onSuccess: (guardados) => {
+      queryClient.setQueryData(AJUSTES, guardados)
+      // El Tablero muestra si el agente está encendido: que no quede viejo.
+      queryClient.invalidateQueries({ queryKey: ["calidad-agente"] })
+    },
   })
 }
 

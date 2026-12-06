@@ -24,7 +24,7 @@ import {
 import { apiErrorMessage } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { ORIGENES, origenLabel } from "@/lib/lead-format"
-import type { AjustesCrm, OrigenLead, ReglaOrigen } from "@/lib/types"
+import type { AjustesAgente, AjustesCrm, OrigenLead, ReglaOrigen } from "@/lib/types"
 
 // CRM Tanda 2: ajustes del CRM, solo para el admin. Qué recibe quien escribe por
 // primera vez, el reparto de leads nuevos, la alarma por demora y las frases que
@@ -45,6 +45,7 @@ export function AjustesPage() {
           </p>
         </div>
         <AjustesDeEntrada />
+        <AgenteSeccion />
         <ReglasDeOrigen />
         <FichaComercialSeccion />
         <CalidadDelCopiloto />
@@ -83,7 +84,7 @@ function AjustesDeEntrada() {
 
 function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
   const guardar = useGuardarAjustes()
-  const [f, setF] = useState<Omit<AjustesCrm, "updated_at" | "copiloto_gastado_mes_usd" | "ficha_activa_version">>({
+  const [f, setF] = useState<Omit<AjustesCrm, "updated_at" | "copiloto_gastado_mes_usd" | "ficha_activa_version" | keyof AjustesAgente>>({
     reparto_activo: inicial.reparto_activo,
     modo_primer_contacto: inicial.modo_primer_contacto,
     texto_acuse: inicial.texto_acuse,
@@ -223,6 +224,106 @@ function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
         {guardar.isSuccess && !hayCambios && <span className="text-xs text-success">Guardado.</span>}
       </div>
     </>
+  )
+}
+
+// CRM Tanda 3 (entrega D): el agente que conversa. El interruptor guarda al instante (no espera al botón de
+// abajo) y al ENCENDER pide confirmación: desde ese momento contesta solo a prospectos reales.
+function AgenteSeccion() {
+  const { data } = useAjustes()
+  if (!data) return null
+  return <FormularioAgente key={data.updated_at} inicial={data} />
+}
+
+function FormularioAgente({ inicial }: { inicial: AjustesCrm }) {
+  const guardar = useGuardarAjustes()
+  const [confirmando, setConfirmando] = useState(false)
+  const [tope, setTope] = useState(inicial.agente_tope_mensual_usd)
+  const [llamadas, setLlamadas] = useState(String(inicial.agente_max_llamadas_dia))
+  const [nuevas, setNuevas] = useState(inicial.agente_max_conversaciones_nuevas_dia === null ? "" : String(inicial.agente_max_conversaciones_nuevas_dia))
+  const [soloFuera, setSoloFuera] = useState(inicial.agente_solo_fuera_de_horario)
+  const bloqueo = inicial.agente_no_se_puede_encender
+  const encendido = inicial.agente_activo
+  const hayCambios =
+    tope !== inicial.agente_tope_mensual_usd ||
+    llamadas !== String(inicial.agente_max_llamadas_dia) ||
+    nuevas !== (inicial.agente_max_conversaciones_nuevas_dia === null ? "" : String(inicial.agente_max_conversaciones_nuevas_dia)) ||
+    soloFuera !== inicial.agente_solo_fuera_de_horario
+
+  const alternar = (quiere: boolean) => {
+    if (quiere) setConfirmando(true)
+    else guardar.mutate({ agente_activo: false })
+  }
+  const guardarTopes = () =>
+    guardar.mutate({
+      agente_tope_mensual_usd: tope,
+      agente_max_llamadas_dia: Number(llamadas || 0),
+      agente_max_conversaciones_nuevas_dia: nuevas === "" ? null : Number(nuevas),
+      agente_solo_fuera_de_horario: soloFuera,
+    })
+
+  return (
+    <Seccion
+      titulo="Agente que conversa"
+      descripcion="Contesta por WhatsApp a los prospectos (nunca a clientes) usando solo la ficha comercial activa. Pasa a una persona cuando no sabe, hay enojo, piden descuento o mandan algo que no puede ver."
+    >
+      <FilaInterruptor
+        titulo={encendido ? "Agente encendido" : "Agente apagado"}
+        descripcion={encendido ? "Está contestando a los prospectos que escriben." : bloqueo || "Apagado: contesta el bot de siempre (o una persona)."}
+        checked={encendido}
+        onCheckedChange={alternar}
+        disabled={guardar.isPending || (!encendido && bloqueo !== "")}
+      />
+      {confirmando && (
+        <div className="flex flex-col gap-2 rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm">
+          <p>
+            Desde que lo enciendas, el agente le contesta solo a cualquier prospecto real que escriba, hasta los topes de abajo. Una
+            persona que escribe en el hilo lo calla. ¿Encender ahora?
+          </p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              onClick={() => guardar.mutate({ agente_activo: true }, { onSettled: () => setConfirmando(false) })}
+              disabled={guardar.isPending}
+            >
+              {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Sí, encender
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmando(false)} disabled={guardar.isPending}>
+              No
+            </Button>
+          </div>
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Campo id="ag-tope" etiqueta="Tope de gasto por mes (USD)">
+          <Input id="ag-tope" type="number" min={0} step="1" value={tope} onChange={(e) => setTope(e.target.value)} />
+        </Campo>
+        <Campo id="ag-llamadas" etiqueta="Llamadas por día (máximo)">
+          <Input id="ag-llamadas" type="number" min={1} value={llamadas} onChange={(e) => setLlamadas(e.target.value)} />
+        </Campo>
+        <Campo id="ag-nuevas" etiqueta="Conversaciones nuevas por día (vacío = sin tope)">
+          <Input id="ag-nuevas" type="number" min={1} value={nuevas} onChange={(e) => setNuevas(e.target.value)} />
+        </Campo>
+      </div>
+      <FilaInterruptor
+        titulo="Contestar solo fuera del horario hábil"
+        descripcion="De lunes a viernes dentro del horario de la alarma por demora atiende una persona; el resto del tiempo, el agente."
+        checked={soloFuera}
+        onCheckedChange={setSoloFuera}
+      />
+      <p className="text-xs text-muted-foreground">
+        Este mes: USD {inicial.agente_gastado_mes_usd} de {inicial.agente_tope_mensual_usd}. Hoy: {inicial.agente_conversaciones_nuevas_hoy} conversaciones
+        nuevas
+        {inicial.agente_max_conversaciones_nuevas_dia !== null ? ` de ${inicial.agente_max_conversaciones_nuevas_dia}` : ""} y {inicial.agente_llamadas_hoy} llamadas
+        de {inicial.agente_max_llamadas_dia}. La calidad está en el Tablero.
+      </p>
+      {guardar.isError && <p className="text-sm text-destructive">{apiErrorMessage(guardar.error, "No se pudo guardar.")}</p>}
+      <Button size="sm" className="self-start" onClick={guardarTopes} disabled={guardar.isPending || !hayCambios}>
+        {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        Guardar topes
+      </Button>
+    </Seccion>
   )
 }
 

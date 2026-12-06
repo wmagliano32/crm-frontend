@@ -25,11 +25,13 @@ function FilaInterruptor({
   descripcion,
   checked,
   onCheckedChange,
+  disabled,
 }: {
   titulo: string
   descripcion?: string
   checked: boolean
   onCheckedChange: (v: boolean) => void
+  disabled?: boolean
 }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-card/60 px-3.5 py-3">
@@ -37,7 +39,7 @@ function FilaInterruptor({
         <span className="block text-sm font-medium">{titulo}</span>
         {descripcion && <span className="block text-xs text-muted-foreground">{descripcion}</span>}
       </span>
-      <Interruptor checked={checked} onCheckedChange={onCheckedChange} />
+      <Interruptor checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
     </label>
   )
 }
