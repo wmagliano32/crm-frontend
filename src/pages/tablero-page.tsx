@@ -2,9 +2,11 @@ import { useState } from "react"
 import { Card } from "@/components/ui/card"
 import { Segmentado } from "@/components/ui/segmentado"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useCalidadAgente } from "@/hooks/use-agente"
 import { useTablero } from "@/hooks/use-tablero"
 import { useAuth } from "@/lib/auth-context"
 import { origenLabel, stageLabel } from "@/lib/lead-format"
+import type { CalidadAgente } from "@/lib/agente-api"
 import type { Tablero } from "@/lib/tablero-api"
 import type { LeadStage } from "@/lib/types"
 
@@ -221,6 +223,120 @@ function Contenido({ t }: { t: Tablero }) {
   )
 }
 
+const ESTADOS_AGENTE: { clave: keyof CalidadAgente["por_estado"]; label: string }[] = [
+  { clave: "RESPONDIO", label: "Respondió" },
+  { clave: "PASO_A_PERSONA", label: "Pasó a una persona" },
+  { clave: "DESCARTADO", label: "Respuesta descartada por los controles" },
+  { clave: "ERROR", label: "Falló" },
+  { clave: "TOPE", label: "Frenado por un tope" },
+]
+
+const HERRAMIENTAS_AGENTE: Record<string, string> = {
+  guardar_dato: "Guardó datos",
+  ofrecer_horarios: "Ofreció horarios",
+  agendar_demo: "Agendó demos",
+  etiquetar: "Puso etiquetas",
+  pasar_a_persona: "Pasó a una persona",
+}
+
+// CRM Tanda 3 (entrega B): cómo le va al agente que conversa. Sirve para ver dónde
+// falla y qué le falta a la ficha comercial. Solo lectura.
+function AgenteCalidadSeccion({ dias }: { dias: number }) {
+  const { data, isLoading, isError } = useCalidadAgente(dias)
+  if (isLoading) return <Skeleton className="h-40 w-full" />
+  if (isError || !data) return <p className="text-sm text-destructive">No se pudo cargar la calidad del agente.</p>
+  const pasa = data.por_estado.PASO_A_PERSONA
+  const maxEstado = Math.max(...ESTADOS_AGENTE.map((e) => data.por_estado[e.clave]), 1)
+  const maxMotivo = Math.max(...data.pasos_a_persona_por_motivo.map((m) => m.cantidad), 1)
+  const valoradas = data.valoraciones.bien + data.valoraciones.mal
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-base font-semibold tracking-tight">Agente que conversa</h2>
+        <p className="text-sm text-muted-foreground">
+          {data.agente_activo ? "Está encendido." : "Está apagado."} Últimos {data.dias} días.
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Numero titulo="Conversaciones atendidas" valor={data.conversaciones_atendidas} pie={`${data.turnos} turnos`} />
+        <Numero
+          titulo="Pasó a una persona"
+          valor={pasa}
+          pie={data.turnos ? `${Math.round((pasa / data.turnos) * 100)}% de los turnos` : undefined}
+        />
+        <Numero titulo="Demos agendadas por el agente" valor={data.demos_agendadas} />
+        <Numero
+          titulo="Marcadas bien / mal"
+          valor={`${data.valoraciones.bien} / ${data.valoraciones.mal}`}
+          pie={`${data.valoraciones.sin_valorar} respuestas sin marcar${valoradas ? "" : " todavía"}`}
+        />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Seccion titulo="Cómo terminó cada turno">
+          <div className="flex flex-col gap-2">
+            {ESTADOS_AGENTE.map((e) => (
+              <Barra key={e.clave} etiqueta={e.label} valor={data.por_estado[e.clave]} maximo={maxEstado} />
+            ))}
+          </div>
+        </Seccion>
+        <Seccion titulo="Por qué pasó a una persona" nota="Lo que más se repite es lo que le falta a la ficha comercial.">
+          {data.pasos_a_persona_por_motivo.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Todavía no pasó ninguno.</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {data.pasos_a_persona_por_motivo.map((m) => (
+                <Barra key={m.motivo} etiqueta={m.descripcion} valor={m.cantidad} maximo={maxMotivo} />
+              ))}
+            </div>
+          )}
+        </Seccion>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Seccion titulo="Qué hizo" nota="Cantidad de veces que usó cada acción.">
+          {Object.keys(data.herramientas).length === 0 ? (
+            <p className="text-sm text-muted-foreground">Sin acciones todavía.</p>
+          ) : (
+            <ul className="flex flex-col gap-1 text-sm">
+              {Object.entries(data.herramientas).map(([h, n]) => (
+                <li key={h} className="flex justify-between">
+                  <span className="text-muted-foreground">{HERRAMIENTAS_AGENTE[h] ?? h}</span>
+                  <span className="tabular-nums">{n}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Seccion>
+        <Seccion titulo="Gasto">
+          <ul className="flex flex-col gap-1 text-sm">
+            <li className="flex justify-between"><span className="text-muted-foreground">En el período</span><span className="tabular-nums">USD {data.gasto_periodo_usd}</span></li>
+            <li className="flex justify-between"><span className="text-muted-foreground">En el mes (tope USD {data.tope_mensual_usd})</span><span className="tabular-nums">USD {data.gasto_mes_usd}</span></li>
+            <li className="flex justify-between"><span className="text-muted-foreground">Llamadas hoy (tope {data.max_llamadas_dia})</span><span className="tabular-nums">{data.llamadas_hoy}</span></li>
+          </ul>
+        </Seccion>
+      </div>
+      <Seccion titulo="Últimas respuestas marcadas mal" nota="Cada una dice qué falló: es la lista de cosas para corregir en la ficha.">
+        {data.ultimas_malas.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Ninguna marcada mal.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {data.ultimas_malas.map((m) => (
+              <li key={m.turno_id} className="rounded-md border border-border p-2 text-sm">
+                <p className="text-xs text-muted-foreground">
+                  {m.lead} · {new Date(m.fecha).toLocaleDateString("es-AR")}
+                  {m.por ? ` · marcó ${m.por}` : ""}
+                </p>
+                <p className="whitespace-pre-wrap">{m.texto || "(sin texto)"}</p>
+                {m.nota && <p className="mt-1 text-xs text-muted-foreground">Qué falló: {m.nota}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Seccion>
+    </div>
+  )
+}
+
 export function TableroPage() {
   const { user } = useAuth()
   const [dias, setDias] = useState("30")
@@ -252,6 +368,7 @@ export function TableroPage() {
         {isLoading && <Skeleton className="h-64 w-full" />}
         {isError && <p className="text-sm text-destructive">No se pudo cargar el Tablero.</p>}
         {data && <Contenido t={data} />}
+        <AgenteCalidadSeccion dias={Number(dias)} />
       </div>
     </div>
   )

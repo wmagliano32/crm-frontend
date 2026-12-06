@@ -24,7 +24,7 @@ import { getAccessToken } from "@/lib/token-storage"
 //   estaba caído no llegó como aviso.
 
 interface Aviso {
-  tipo: "hola" | "lead" | "mensaje" | "sugerencia"
+  tipo: "hola" | "lead" | "mensaje" | "sugerencia" | "agente"
   lead_id?: number
   message_id?: number
   nuevo?: boolean
@@ -51,6 +51,8 @@ export function useBandejaEnVivo() {
         queryClient.invalidateQueries({ queryKey: ["lead-thread", id] })
         // CRM Tanda 4: el copiloto terminó una sugerencia (sin sonido).
         queryClient.invalidateQueries({ queryKey: ["sugerencia", id] })
+        // CRM Tanda 3: el agente terminó un turno.
+        queryClient.invalidateQueries({ queryKey: ["turnos-agente", id] })
       }
     }
 
@@ -75,6 +77,7 @@ export function useBandejaEnVivo() {
           queryClient.invalidateQueries({ queryKey: ["lead"] })
           queryClient.invalidateQueries({ queryKey: ["lead-thread"] })
           queryClient.invalidateQueries({ queryKey: ["sugerencia"] })
+          queryClient.invalidateQueries({ queryKey: ["turnos-agente"] })
         }
         setEnVivo(true)
         return

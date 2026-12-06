@@ -7,6 +7,7 @@ import { LeadActionsMenu } from "@/components/leads/lead-actions-menu"
 import { SelectNative } from "@/components/ui/select-native"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useEmpleados } from "@/hooks/use-empleados"
+import { usePausarBot } from "@/hooks/use-agente"
 import { useAssignConversation, useLeadEtiquetaMutation, useReactivateBot } from "@/hooks/use-lead-actions"
 import { useNow } from "@/hooks/use-now"
 import { useLead } from "@/hooks/use-leads"
@@ -21,6 +22,7 @@ export function ThreadHeader({ leadId, onBack, onBuscar }: { leadId: number; onB
   const assignMutation = useAssignConversation(leadId)
   const etiquetaMutation = useLeadEtiquetaMutation(leadId)
   const reactivateBotMutation = useReactivateBot(leadId)
+  const pausarBotMutation = usePausarBot(leadId)
   const now = useNow()
   const navigate = useNavigate()
   const location = useLocation()
@@ -142,6 +144,24 @@ export function ThreadHeader({ leadId, onBack, onBuscar }: { leadId: number; onB
                 Reactivar bot
               </Button>
             </Badge>
+          )}
+
+          {/* CRM Tanda 3 (3B): "pausar el agente en este lead". Calla al bot (el agente
+              y el árbol de reglas) en este hilo, sin cambiar la etapa ni asignar. Se
+              vuelve con "Reactivar bot". Solo para prospectos: a los clientes no los
+              atiende el agente. */}
+          {!lead.bot_paused && !lead.es_cliente && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 gap-1 px-2 text-xs text-muted-foreground"
+              disabled={pausarBotMutation.isPending}
+              onClick={() => pausarBotMutation.mutate()}
+              title="El bot deja de contestar en este chat hasta que lo reactives"
+            >
+              <Bot className="h-3 w-3" />
+              Pausar bot
+            </Button>
           )}
 
           <SelectNative

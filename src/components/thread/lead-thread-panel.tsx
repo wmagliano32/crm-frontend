@@ -7,6 +7,7 @@ import { ThreadHeader } from "@/components/thread/thread-header"
 import { LeadNotesPanel } from "@/components/thread/lead-notes-panel"
 import { LeadProgramadosPanel } from "@/components/thread/lead-programados-panel"
 import { SugerenciaCopilotoPanel } from "@/components/thread/sugerencia-copiloto"
+import { TurnosAgentePanel } from "@/components/thread/turnos-agente"
 import { ThreadPendingBubble } from "@/components/thread/thread-pending-bubble"
 import { ThreadSeparator } from "@/components/thread/thread-separator"
 import { ThreadEmpty, ThreadError, ThreadSkeleton } from "@/components/thread/thread-states"
@@ -240,6 +241,7 @@ export function LeadThreadPanel({ leadId, onBack }: { leadId: number; onBack: ()
           solo el id: el aviso de ventana cerrada del diálogo se calcula
           desde last_inbound_at. */}
       {lead && <LeadProgramadosPanel lead={lead} />}
+      <TurnosAgentePanel leadId={leadId} />
       <SugerenciaCopilotoPanel
         leadId={leadId}
         onUsarBorrador={(texto) => setBorrador((previo) => ({ n: (previo?.n ?? 0) + 1, texto }))}
