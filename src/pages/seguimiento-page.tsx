@@ -4,11 +4,18 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useDescartarSeguimiento, usePosponerSeguimiento, useSeguimiento } from "@/hooks/use-seguimiento"
+import {
+  useDescartarSeguimiento,
+  useEnviarLote,
+  useLote,
+  usePosponerSeguimiento,
+  useQuitarDelLote,
+  useSeguimiento,
+} from "@/hooks/use-seguimiento"
 import { apiErrorMessage } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { formatRelativeTime } from "@/lib/lead-format"
-import type { Seguimiento } from "@/lib/types"
+import type { ItemLote, LoteDeHoy, Seguimiento } from "@/lib/types"
 
 // CRM Tanda 5: prospectos para retomar hoy. Es una lista de trabajo: no manda nada. "Abrir" lleva al
 // hilo, donde está el borrador del copiloto y, con la ventana cerrada, el selector de plantillas.
@@ -41,6 +48,7 @@ export function SeguimientoPage() {
           </Tabs>
         </div>
       )}
+      {esAdmin && <LoteDeHoyBloque />}
       <div className="flex flex-col gap-2 p-3">
         {isLoading && (
           <>
@@ -104,6 +112,11 @@ function FilaSeguimiento({ fila, mostrarDueno }: { fila: Seguimiento; mostrarDue
           {ventana.texto}
         </span>
       </div>
+      {fila.auto_estado === "ENVIADO" && (
+        <p className="mt-2 rounded-md bg-accent px-2 py-1 text-xs">
+          Retomado automáticamente{fila.auto_enviado_at ? ` hace ${formatRelativeTime(fila.auto_enviado_at)}` : ""}. Si contesta, lo atiende el agente.
+        </p>
+      )}
       {fila.sugerir_perder && (
         <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">
           Ya se lo retomó varias veces sin respuesta: conviene darlo por perdido (con motivo) desde el hilo.
@@ -137,6 +150,95 @@ function FilaSeguimiento({ fila, mostrarDueno }: { fila: Seguimiento; mostrarDue
           {descartar.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
           Descartar
         </Button>
+      </div>
+    </div>
+  )
+}
+
+// CRM Tanda 7 (solo admin): el lote de hoy de seguimientos por plantilla. En modo "con aprobación" no sale nada
+// hasta que se aprieta "Enviar el lote"; cada uno se puede sacar antes.
+function LoteDeHoyBloque() {
+  const { data } = useLote(true)
+  const enviar = useEnviarLote()
+  const quitar = useQuitarDelLote()
+  const [confirmando, setConfirmando] = useState(false)
+  if (!data || (!data.activa && data.items.length === 0)) return null
+  const enLote = data.items.filter((i) => i.estado === "EN_LOTE")
+  const listos = enLote.filter((i) => !i.problema)
+  return (
+    <div className="shrink-0 border-b border-border bg-card/40 px-3 py-3">
+      <p className="text-sm font-semibold">Lote de hoy</p>
+      <p className="text-xs text-muted-foreground">{resumenLote(data)}</p>
+      {!data.activa && <p className="mt-1 text-xs text-muted-foreground">Los seguimientos automáticos están apagados (Ajustes).</p>}
+      <div className="mt-2 flex flex-col gap-1.5">
+        {data.items.length === 0 && <p className="text-xs text-muted-foreground">Hoy no hay nadie en el lote.</p>}
+        {data.items.map((item) => (
+          <ItemDelLote key={item.id} item={item} quitando={quitar.isPending} onQuitar={() => quitar.mutate(item.id)} />
+        ))}
+      </div>
+      {(enviar.isError || quitar.isError) && (
+        <p className="mt-2 text-xs text-destructive">{apiErrorMessage(enviar.error ?? quitar.error, "No se pudo.")}</p>
+      )}
+      {data.activa && listos.length > 0 && (
+        <div className="mt-2.5">
+          {confirmando ? (
+            <div className="flex flex-col gap-2 rounded-xl border border-warning/50 bg-warning/10 p-2.5 text-xs">
+              <p>Se mandan {listos.length} plantilla(s) por WhatsApp ahora, hasta el tope del día. ¿Enviar?</p>
+              <div className="flex gap-2">
+                <Button
+                  size="xs"
+                  disabled={enviar.isPending}
+                  onClick={() => enviar.mutate(undefined, { onSettled: () => setConfirmando(false) })}
+                >
+                  {enviar.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
+                  Sí, enviar
+                </Button>
+                <Button size="xs" variant="ghost" disabled={enviar.isPending} onClick={() => setConfirmando(false)}>
+                  No
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button size="xs" disabled={!data.en_horario} onClick={() => setConfirmando(true)}>
+              Enviar el lote
+            </Button>
+          )}
+          {!data.en_horario && <p className="mt-1 text-xs text-muted-foreground">Fuera del horario de envío: se manda de lunes a viernes dentro del horario de Ajustes.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function resumenLote(d: LoteDeHoy): string {
+  const modo = d.modo === "AUTOMATICO" ? "Automático" : "Con aprobación"
+  return `${modo} · enviadas hoy ${d.enviadas_hoy} de ${d.tope_dia} · este mes ${d.enviadas_mes} de ${d.tope_mes}`
+}
+
+const ESTADO_LOTE: Record<ItemLote["estado"], string> = {
+  EN_LOTE: "En el lote",
+  QUITADO: "Quitado",
+  ENVIADO: "Enviado",
+  FALLO: "Falló",
+}
+
+function ItemDelLote({ item, quitando, onQuitar }: { item: ItemLote; quitando: boolean; onQuitar: () => void }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-2">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-semibold">
+            {item.lead_nombre} <span className="font-normal text-muted-foreground">· {item.motivo_label}</span>
+          </p>
+          {item.vista_previa && <p className="mt-0.5 text-xs text-muted-foreground">“{item.vista_previa}”</p>}
+          {item.problema && <p className="mt-0.5 text-xs text-amber-800">{item.problema}</p>}
+        </div>
+        <span className="shrink-0 text-[11px] text-muted-foreground">{ESTADO_LOTE[item.estado]}</span>
+        {item.estado === "EN_LOTE" && (
+          <Button size="xs" variant="ghost" disabled={quitando} onClick={onQuitar}>
+            Quitar
+          </Button>
+        )}
       </div>
     </div>
   )
