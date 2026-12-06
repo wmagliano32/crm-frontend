@@ -442,7 +442,47 @@ export interface AjustesAgente {
   agente_no_se_puede_encender: string
 }
 
-export interface AjustesCrm extends AjustesAgente {
+// CRM Tanda 7: seguimientos que salen solos por plantilla. Los dos últimos son de solo lectura.
+export type MotivoSeguimiento = "SE_CALLO" | "DEMO_SIN_CONFIRMAR" | "DEMO_SIN_CONTACTO"
+export interface AjustesAutonomia {
+  autonomia_activa: boolean
+  autonomia_modo: "APROBACION" | "AUTOMATICO"
+  autonomia_max_por_dia: number
+  autonomia_hora_desde: number
+  autonomia_hora_hasta: number
+  autonomia_max_plantillas_mes: number
+  autonomia_motivos: MotivoSeguimiento[]
+  autonomia_sid_retomar: string
+  autonomia_sid_confirmar_demo: string
+  autonomia_sid_post_demo: string
+  autonomia_enviadas_hoy: number
+  autonomia_enviadas_mes: number
+}
+
+export interface ItemLote {
+  id: number
+  lead_id: number
+  lead_nombre: string
+  motivo: MotivoSeguimiento
+  motivo_label: string
+  plantilla: string
+  estado: "EN_LOTE" | "QUITADO" | "ENVIADO" | "FALLO"
+  vista_previa: string
+  problema: string
+}
+
+export interface LoteDeHoy {
+  activa: boolean
+  modo: "APROBACION" | "AUTOMATICO"
+  en_horario: boolean
+  enviadas_hoy: number
+  tope_dia: number
+  enviadas_mes: number
+  tope_mes: number
+  items: ItemLote[]
+}
+
+export interface AjustesCrm extends AjustesAgente, AjustesAutonomia {
   reparto_activo: boolean
   modo_primer_contacto: "BOT" | "ACUSE"
   texto_acuse: string
@@ -481,6 +521,9 @@ export interface Seguimiento {
   dueno_nombre: string
   // Minutos que le quedan a la ventana de 24 h de WhatsApp; 0 = cerrada.
   ventana: number
+  // CRM Tanda 7: "" si nunca estuvo en un lote.
+  auto_estado: "" | "EN_LOTE" | "QUITADO" | "ENVIADO" | "FALLO"
+  auto_enviado_at: string | null
   sugerencia: { resumen: string; proximo_paso_label: string; tiene_borrador: boolean; creada: string } | null
   created_at: string
 }

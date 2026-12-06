@@ -24,7 +24,7 @@ import {
 import { apiErrorMessage } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { ORIGENES, origenLabel } from "@/lib/lead-format"
-import type { AjustesAgente, AjustesCrm, OrigenLead, ReglaOrigen } from "@/lib/types"
+import type { AjustesAgente, AjustesAutonomia, AjustesCrm, MotivoSeguimiento, OrigenLead, ReglaOrigen } from "@/lib/types"
 
 // CRM Tanda 2: ajustes del CRM, solo para el admin. Qué recibe quien escribe por
 // primera vez, el reparto de leads nuevos, la alarma por demora y las frases que
@@ -46,6 +46,7 @@ export function AjustesPage() {
         </div>
         <AjustesDeEntrada />
         <AgenteSeccion />
+        <AutonomiaSeccion />
         <ReglasDeOrigen />
         <FichaComercialSeccion />
         <CalidadDelCopiloto />
@@ -84,7 +85,7 @@ function AjustesDeEntrada() {
 
 function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
   const guardar = useGuardarAjustes()
-  const [f, setF] = useState<Omit<AjustesCrm, "updated_at" | "copiloto_gastado_mes_usd" | "ficha_activa_version" | keyof AjustesAgente>>({
+  const [f, setF] = useState<Omit<AjustesCrm, "updated_at" | "copiloto_gastado_mes_usd" | "ficha_activa_version" | keyof AjustesAgente | keyof AjustesAutonomia>>({
     reparto_activo: inicial.reparto_activo,
     modo_primer_contacto: inicial.modo_primer_contacto,
     texto_acuse: inicial.texto_acuse,
@@ -322,6 +323,162 @@ function FormularioAgente({ inicial }: { inicial: AjustesCrm }) {
       <Button size="sm" className="self-start" onClick={guardarTopes} disabled={guardar.isPending || !hayCambios}>
         {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
         Guardar topes
+      </Button>
+    </Seccion>
+  )
+}
+
+// CRM Tanda 7: seguimientos que salen solos por plantilla aprobada por Meta. Apagada de fábrica. Encender y pasar
+// a "automático" piden confirmación; el interruptor guarda al instante.
+const MOTIVOS_AUTONOMIA: { valor: MotivoSeguimiento; titulo: string }[] = [
+  { valor: "DEMO_SIN_CONFIRMAR", titulo: "Demo sin confirmar (en menos de 24 h)" },
+  { valor: "DEMO_SIN_CONTACTO", titulo: "Demo que pasó y nadie escribió" },
+  { valor: "SE_CALLO", titulo: "Se calló (el que más puede molestar)" },
+]
+
+function AutonomiaSeccion() {
+  const { data } = useAjustes()
+  if (!data) return null
+  return <FormularioAutonomia key={data.updated_at} inicial={data} />
+}
+
+function FormularioAutonomia({ inicial }: { inicial: AjustesCrm }) {
+  const guardar = useGuardarAjustes()
+  const [confirmando, setConfirmando] = useState<"encender" | "automatico" | null>(null)
+  const [porDia, setPorDia] = useState(String(inicial.autonomia_max_por_dia))
+  const [porMes, setPorMes] = useState(String(inicial.autonomia_max_plantillas_mes))
+  const [desde, setDesde] = useState(String(inicial.autonomia_hora_desde))
+  const [hasta, setHasta] = useState(String(inicial.autonomia_hora_hasta))
+  const [motivos, setMotivos] = useState<MotivoSeguimiento[]>(inicial.autonomia_motivos)
+  const [sidRetomar, setSidRetomar] = useState(inicial.autonomia_sid_retomar)
+  const [sidConfirmar, setSidConfirmar] = useState(inicial.autonomia_sid_confirmar_demo)
+  const [sidPost, setSidPost] = useState(inicial.autonomia_sid_post_demo)
+  const encendida = inicial.autonomia_activa
+  const automatico = inicial.autonomia_modo === "AUTOMATICO"
+  const hayCambios =
+    porDia !== String(inicial.autonomia_max_por_dia) ||
+    porMes !== String(inicial.autonomia_max_plantillas_mes) ||
+    desde !== String(inicial.autonomia_hora_desde) ||
+    hasta !== String(inicial.autonomia_hora_hasta) ||
+    motivos.slice().sort().join() !== inicial.autonomia_motivos.slice().sort().join() ||
+    sidRetomar !== inicial.autonomia_sid_retomar ||
+    sidConfirmar !== inicial.autonomia_sid_confirmar_demo ||
+    sidPost !== inicial.autonomia_sid_post_demo
+
+  const alternarMotivo = (m: MotivoSeguimiento, quiere: boolean) =>
+    setMotivos((actual) => (quiere ? [...actual.filter((x) => x !== m), m] : actual.filter((x) => x !== m)))
+  const guardarCambios = () =>
+    guardar.mutate({
+      autonomia_max_por_dia: Number(porDia || 0),
+      autonomia_max_plantillas_mes: Number(porMes || 0),
+      autonomia_hora_desde: Number(desde || 0),
+      autonomia_hora_hasta: Number(hasta || 0),
+      autonomia_motivos: motivos,
+      autonomia_sid_retomar: sidRetomar.trim(),
+      autonomia_sid_confirmar_demo: sidConfirmar.trim(),
+      autonomia_sid_post_demo: sidPost.trim(),
+    })
+
+  return (
+    <Seccion
+      titulo="Seguimientos automáticos"
+      descripcion="Retoma a prospectos que se callaron o con demo pendiente, con una plantilla aprobada por Meta (nunca texto inventado). Nunca a clientes, ni a hilos que una persona tomó. Un envío por renglón y como máximo 2 por prospecto cada 30 días."
+    >
+      <FilaInterruptor
+        titulo={encendida ? "Seguimientos automáticos encendidos" : "Seguimientos automáticos apagados"}
+        descripcion={encendida ? "Arma el lote de cada día hábil." : "Apagado: Seguimiento queda como lista de trabajo manual."}
+        checked={encendida}
+        onCheckedChange={(v) => (v ? setConfirmando("encender") : guardar.mutate({ autonomia_activa: false }))}
+        disabled={guardar.isPending}
+      />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          className={`rounded-xl border p-3 text-left text-sm ${!automatico ? "border-primary bg-accent" : "border-border"}`}
+          onClick={() => automatico && guardar.mutate({ autonomia_modo: "APROBACION" })}
+          disabled={guardar.isPending}
+        >
+          <span className="block font-medium">Con aprobación del lote</span>
+          <span className="block text-xs text-muted-foreground">Cada mañana ves el lote en Seguimiento y lo mandás con un botón. Recomendado para empezar.</span>
+        </button>
+        <button
+          type="button"
+          className={`rounded-xl border p-3 text-left text-sm ${automatico ? "border-primary bg-accent" : "border-border"}`}
+          onClick={() => !automatico && setConfirmando("automatico")}
+          disabled={guardar.isPending}
+        >
+          <span className="block font-medium">Automático</span>
+          <span className="block text-xs text-muted-foreground">El lote sale solo dentro del horario y de los topes.</span>
+        </button>
+      </div>
+      {confirmando && (
+        <div className="flex flex-col gap-2 rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm">
+          <p>
+            {confirmando === "encender"
+              ? "Desde que lo enciendas se arma el lote de cada día hábil con prospectos reales. Mandar plantillas a quien no las espera puede dañar la calidad del número en Meta. ¿Encender ahora?"
+              : "En automático los mensajes salen sin que nadie los apruebe. ¿Pasar a automático?"}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              onClick={() =>
+                guardar.mutate(confirmando === "encender" ? { autonomia_activa: true } : { autonomia_modo: "AUTOMATICO" }, {
+                  onSettled: () => setConfirmando(null),
+                })
+              }
+              disabled={guardar.isPending}
+            >
+              {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Sí, confirmo
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmando(null)} disabled={guardar.isPending}>
+              No
+            </Button>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">Qué retoma</p>
+        {MOTIVOS_AUTONOMIA.map((m) => (
+          <label key={m.valor} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={motivos.includes(m.valor)} onChange={(e) => alternarMotivo(m.valor, e.target.checked)} />
+            {m.titulo}
+          </label>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Campo id="au-dia" etiqueta="Máximo por día">
+          <Input id="au-dia" type="number" min={1} value={porDia} onChange={(e) => setPorDia(e.target.value)} />
+        </Campo>
+        <Campo id="au-mes" etiqueta="Máximo por mes">
+          <Input id="au-mes" type="number" min={1} value={porMes} onChange={(e) => setPorMes(e.target.value)} />
+        </Campo>
+        <Campo id="au-desde" etiqueta="Desde (hora)">
+          <Input id="au-desde" type="number" min={0} max={23} value={desde} onChange={(e) => setDesde(e.target.value)} />
+        </Campo>
+        <Campo id="au-hasta" etiqueta="Hasta (hora)">
+          <Input id="au-hasta" type="number" min={1} max={24} value={hasta} onChange={(e) => setHasta(e.target.value)} />
+        </Campo>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Campo id="au-sid-r" etiqueta="Plantilla seguimiento_retomar (HX…)">
+          <Input id="au-sid-r" value={sidRetomar} onChange={(e) => setSidRetomar(e.target.value)} placeholder="HX..." />
+        </Campo>
+        <Campo id="au-sid-c" etiqueta="Plantilla seguimiento_confirmar_demo (HX…)">
+          <Input id="au-sid-c" value={sidConfirmar} onChange={(e) => setSidConfirmar(e.target.value)} placeholder="HX..." />
+        </Campo>
+        <Campo id="au-sid-p" etiqueta="Plantilla seguimiento_post_demo (HX…)">
+          <Input id="au-sid-p" value={sidPost} onChange={(e) => setSidPost(e.target.value)} placeholder="HX..." />
+        </Campo>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Enviadas hoy: {inicial.autonomia_enviadas_hoy} de {inicial.autonomia_max_por_dia}. Este mes: {inicial.autonomia_enviadas_mes} de{" "}
+        {inicial.autonomia_max_plantillas_mes}. Lunes a viernes, de {inicial.autonomia_hora_desde} a {inicial.autonomia_hora_hasta} h. El lote se ve en Seguimiento.
+      </p>
+      {guardar.isError && <p className="text-sm text-destructive">{apiErrorMessage(guardar.error, "No se pudo guardar.")}</p>}
+      <Button size="sm" className="self-start" onClick={guardarCambios} disabled={guardar.isPending || !hayCambios}>
+        {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        Guardar
       </Button>
     </Seccion>
   )

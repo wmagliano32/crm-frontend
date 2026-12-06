@@ -129,7 +129,7 @@ export function ThreadMessageRun({ leadId, messages }: { leadId: number; message
                 {groupIndex === 0 && isBot && (
                   <span className="flex items-center gap-0.5 font-medium">
                     <Bot className="h-3 w-3" />
-                    {last.payload?.source === "agente" ? "Agente ·" : "Bot ·"}
+                    {last.payload?.source === "agente" ? "Agente ·" : last.payload?.source === "seguimiento_auto" ? "Seguimiento ·" : "Bot ·"}
                   </span>
                 )}
                 {isOut && !isBot && last.sent_by_name && <span className="font-medium">{last.sent_by_name} ·</span>}
