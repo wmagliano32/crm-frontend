@@ -1,4 +1,4 @@
-import { BarChart3, CalendarClock, Clock, Columns3, Inbox, LogOut, PanelLeftClose, PanelLeftOpen, Repeat, Search, Settings } from "lucide-react"
+import { BarChart3, CalendarClock, Clock, Columns3, Inbox, LogOut, PanelLeftClose, PanelLeftOpen, Repeat, Search, Settings, Users } from "lucide-react"
 import { useEffect, useState } from "react"
 import { NavLink, Outlet } from "react-router-dom"
 import { EnVivoAviso } from "@/components/layout/en-vivo-aviso"
@@ -45,6 +45,7 @@ function useDestinos(): Destino[] {
     { to: "/seguimiento", label: "Seguimiento", icono: Repeat, contador: paraRetomar },
     { to: "/recordatorios", label: "Recordatorios", icono: Clock, contador: pendientesDeAccion },
   ]
+  if (user?.crm_rol === "ADMIN_CRM") destinos.push({ to: "/clientes", label: "Clientes", icono: Users })
   if (user?.crm_rol === "ADMIN_CRM") destinos.push({ to: "/tablero", label: "Tablero", icono: BarChart3 })
   if (user?.crm_rol === "ADMIN_CRM") destinos.push({ to: "/ajustes", label: "Ajustes", icono: Settings })
   return destinos

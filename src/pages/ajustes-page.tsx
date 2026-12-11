@@ -24,7 +24,7 @@ import {
 import { apiErrorMessage } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { ORIGENES, origenLabel } from "@/lib/lead-format"
-import type { AjustesAgente, AjustesAutonomia, AjustesCrm, MotivoSeguimiento, OrigenLead, ReglaOrigen } from "@/lib/types"
+import type { AjustesAgente, AjustesAutonomia, AjustesClientes, AjustesCrm, MotivoSeguimiento, OrigenLead, ReglaOrigen } from "@/lib/types"
 
 // CRM Tanda 2: ajustes del CRM, solo para el admin. Qué recibe quien escribe por
 // primera vez, el reparto de leads nuevos, la alarma por demora y las frases que
@@ -47,6 +47,7 @@ export function AjustesPage() {
         <AjustesDeEntrada />
         <AgenteSeccion />
         <AutonomiaSeccion />
+        <ClientesSeccion />
         <ReglasDeOrigen />
         <FichaComercialSeccion />
         <CalidadDelCopiloto />
@@ -85,7 +86,7 @@ function AjustesDeEntrada() {
 
 function FormularioAjustes({ inicial }: { inicial: AjustesCrm }) {
   const guardar = useGuardarAjustes()
-  const [f, setF] = useState<Omit<AjustesCrm, "updated_at" | "copiloto_gastado_mes_usd" | "ficha_activa_version" | keyof AjustesAgente | keyof AjustesAutonomia>>({
+  const [f, setF] = useState<Omit<AjustesCrm, "updated_at" | "copiloto_gastado_mes_usd" | "ficha_activa_version" | keyof AjustesAgente | keyof AjustesAutonomia | keyof AjustesClientes>>({
     reparto_activo: inicial.reparto_activo,
     modo_primer_contacto: inicial.modo_primer_contacto,
     texto_acuse: inicial.texto_acuse,
@@ -477,6 +478,113 @@ function FormularioAutonomia({ inicial }: { inicial: AjustesCrm }) {
       </p>
       {guardar.isError && <p className="text-sm text-destructive">{apiErrorMessage(guardar.error, "No se pudo guardar.")}</p>}
       <Button size="sm" className="self-start" onClick={guardarCambios} disabled={guardar.isPending || !hayCambios}>
+        {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        Guardar
+      </Button>
+    </Seccion>
+  )
+}
+
+function ClientesSeccion() {
+  const { data } = useAjustes()
+  if (!data) return null
+  return <FormularioClientes key={data.updated_at} inicial={data} />
+}
+
+// CRM Tanda 8a: mensajes a clientes por plantilla. Nada sale solo: un admin elige a quiénes en la pantalla Clientes.
+function FormularioClientes({ inicial }: { inicial: AjustesCrm }) {
+  const guardar = useGuardarAjustes()
+  const [confirmando, setConfirmando] = useState(false)
+  const [porDia, setPorDia] = useState(String(inicial.clientes_max_por_dia))
+  const [dias, setDias] = useState(String(inicial.clientes_dias_entre_envios))
+  const [sidNovedad, setSidNovedad] = useState(inicial.clientes_sid_novedad)
+  const [sidUso, setSidUso] = useState(inicial.clientes_sid_uso)
+  const [sidSoporte, setSidSoporte] = useState(inicial.clientes_sid_soporte)
+  const [sidCapacitacion, setSidCapacitacion] = useState(inicial.clientes_sid_capacitacion)
+  const encendido = inicial.clientes_activo
+  const hayCambios =
+    porDia !== String(inicial.clientes_max_por_dia) ||
+    dias !== String(inicial.clientes_dias_entre_envios) ||
+    sidNovedad !== inicial.clientes_sid_novedad ||
+    sidUso !== inicial.clientes_sid_uso ||
+    sidSoporte !== inicial.clientes_sid_soporte ||
+    sidCapacitacion !== inicial.clientes_sid_capacitacion
+
+  return (
+    <Seccion
+      titulo="Mensajes a clientes"
+      descripcion="Escribile a tus clientes con una plantilla aprobada por Meta (nunca texto inventado). Nada sale solo: vos elegís a quiénes en la pantalla Clientes, ves el mensaje y lo aprobás. Nunca a quien pidió la baja, y como máximo un mensaje por cliente cada cierta cantidad de días."
+    >
+      <FilaInterruptor
+        titulo={encendido ? "Mensajes a clientes encendidos" : "Mensajes a clientes apagados"}
+        descripcion={encendido ? "Podés enviar desde la pantalla Clientes." : "Apagado: la pantalla Clientes solo muestra la lista."}
+        checked={encendido}
+        onCheckedChange={(v) => (v ? setConfirmando(true) : guardar.mutate({ clientes_activo: false }))}
+        disabled={guardar.isPending}
+      />
+      {confirmando && (
+        <div className="flex flex-col gap-2 rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm">
+          <p>
+            Desde que lo enciendas se pueden mandar plantillas a clientes reales. Mandarlas a quien no las espera puede
+            dañar la calidad del número en Meta. ¿Encender ahora?
+          </p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              onClick={() => guardar.mutate({ clientes_activo: true }, { onSettled: () => setConfirmando(false) })}
+              disabled={guardar.isPending}
+            >
+              {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Sí, confirmo
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmando(false)} disabled={guardar.isPending}>
+              No
+            </Button>
+          </div>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Campo id="cl-dia" etiqueta="Máximo por día">
+          <Input id="cl-dia" type="number" min={1} value={porDia} onChange={(e) => setPorDia(e.target.value)} />
+        </Campo>
+        <Campo id="cl-dias" etiqueta="Días entre mensajes a un cliente">
+          <Input id="cl-dias" type="number" min={1} value={dias} onChange={(e) => setDias(e.target.value)} />
+        </Campo>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Campo id="cl-sid-n" etiqueta="Plantilla cliente_novedad (HX…)">
+          <Input id="cl-sid-n" value={sidNovedad} onChange={(e) => setSidNovedad(e.target.value)} placeholder="HX..." />
+        </Campo>
+        <Campo id="cl-sid-u" etiqueta="Plantilla cliente_seguimiento_uso (HX…)">
+          <Input id="cl-sid-u" value={sidUso} onChange={(e) => setSidUso(e.target.value)} placeholder="HX..." />
+        </Campo>
+        <Campo id="cl-sid-s" etiqueta="Plantilla cliente_aviso_soporte (HX…)">
+          <Input id="cl-sid-s" value={sidSoporte} onChange={(e) => setSidSoporte(e.target.value)} placeholder="HX..." />
+        </Campo>
+        <Campo id="cl-sid-c" etiqueta="Plantilla cliente_capacitacion (HX…)">
+          <Input id="cl-sid-c" value={sidCapacitacion} onChange={(e) => setSidCapacitacion(e.target.value)} placeholder="HX..." />
+        </Campo>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Enviados hoy: {inicial.clientes_enviados_hoy} de {inicial.clientes_max_por_dia}. Lunes a viernes, dentro del mismo horario de
+        los seguimientos automáticos ({inicial.autonomia_hora_desde} a {inicial.autonomia_hora_hasta} h).
+      </p>
+      {guardar.isError && <p className="text-sm text-destructive">{apiErrorMessage(guardar.error, "No se pudo guardar.")}</p>}
+      <Button
+        size="sm"
+        className="self-start"
+        disabled={guardar.isPending || !hayCambios}
+        onClick={() =>
+          guardar.mutate({
+            clientes_max_por_dia: Number(porDia || 0),
+            clientes_dias_entre_envios: Number(dias || 0),
+            clientes_sid_novedad: sidNovedad.trim(),
+            clientes_sid_uso: sidUso.trim(),
+            clientes_sid_soporte: sidSoporte.trim(),
+            clientes_sid_capacitacion: sidCapacitacion.trim(),
+          })
+        }
+      >
         {guardar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
         Guardar
       </Button>

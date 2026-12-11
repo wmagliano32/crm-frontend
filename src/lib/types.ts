@@ -482,7 +482,70 @@ export interface LoteDeHoy {
   items: ItemLote[]
 }
 
-export interface AjustesCrm extends AjustesAgente, AjustesAutonomia {
+// CRM Tanda 8a: mensajes a clientes por plantilla. "clientes_enviados_hoy" es de solo lectura.
+export interface AjustesClientes {
+  clientes_activo: boolean
+  clientes_max_por_dia: number
+  clientes_dias_entre_envios: number
+  clientes_sid_novedad: string
+  clientes_sid_uso: string
+  clientes_sid_soporte: string
+  clientes_sid_capacitacion: string
+  clientes_enviados_hoy: number
+}
+
+export type PlantillaCliente = "NOVEDAD" | "USO" | "SOPORTE" | "CAPACITACION"
+
+export interface ClienteParaEscribir {
+  lead_id: number
+  nombre: string
+  telefono: string
+  ultimo_mensaje_nuestro: string | null
+  ultimo_mensaje_del_cliente: string | null
+  ultimo_envio_plantilla: string | null
+  con_baja: boolean
+  problema: string
+}
+
+export interface PlantillaDeCliente {
+  clave: PlantillaCliente
+  nombre: string
+  etiqueta: string
+  texto: string
+  cargada: boolean
+}
+
+export interface ListaClientes {
+  activo: boolean
+  no_se_puede_enviar_ahora: string
+  enviados_hoy: number
+  tope_dia: number
+  dias_entre_envios: number
+  plantillas: PlantillaDeCliente[]
+  items: ClienteParaEscribir[]
+}
+
+export interface PreviaCliente {
+  lead_id: number
+  nombre: string
+  problema: string
+  texto: string
+}
+
+export interface PreviaClientes {
+  plantilla: PlantillaCliente
+  no_se_puede_enviar_ahora: string
+  items: PreviaCliente[]
+}
+
+export interface ResultadoEnvioClientes {
+  estado: string
+  enviados: number
+  fallaron: number
+  salteados: { lead_id: number; motivo: string }[]
+}
+
+export interface AjustesCrm extends AjustesAgente, AjustesAutonomia, AjustesClientes {
   reparto_activo: boolean
   modo_primer_contacto: "BOT" | "ACUSE"
   texto_acuse: string
