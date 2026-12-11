@@ -1,7 +1,8 @@
-import { ArrowUp, FileText, Mic, Paperclip, Smile, Trash2, X, Zap } from "lucide-react"
+import { ArrowUp, Calculator, FileText, Mic, Paperclip, Smile, Trash2, X, Zap } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ComposerPlantillas } from "@/components/thread/composer-plantillas"
+import { CotizarDialog } from "@/components/thread/cotizar-dialog"
 import { SelectorEmojis } from "@/components/thread/composer-emojis"
 import { RespuestasRapidasDialog } from "@/components/thread/respuestas-rapidas-dialog"
 import { formatoDeSegundos, useGrabadorAudio } from "@/hooks/use-grabador-audio"
@@ -44,6 +45,7 @@ export function ThreadComposer({ lead, now, onSend, onSendAttachment, onSendTemp
   if (windowStatus.isOpen) {
     return (
       <OpenComposer
+        lead={lead}
         text={text}
         setText={setText}
         onSend={onSend}
@@ -68,12 +70,14 @@ export function ThreadComposer({ lead, now, onSend, onSendAttachment, onSendTemp
 const MAX_ADJUNTOS = 10
 
 function OpenComposer({
+  lead,
   text,
   setText,
   onSend,
   onSendAttachment,
   canAttach,
 }: {
+  lead: Lead
   text: string
   setText: (value: string) => void
   onSend: (text: string) => void
@@ -88,6 +92,7 @@ function OpenComposer({
   const [emojisAbierto, setEmojisAbierto] = useState(false)
   const emojisRef = useRef<HTMLDivElement>(null)
   const [respuestasAbierto, setRespuestasAbierto] = useState(false)
+  const [cotizarAbierto, setCotizarAbierto] = useState(false)
   const [sugerida, setSugerida] = useState(0)
   const { data: respuestas } = useRespuestasRapidas()
   // CRM Tanda 1b: nota de voz. La grabación sale sola al tocar "Enviar" (un
@@ -247,6 +252,16 @@ function OpenComposer({
         </p>
       )}
       <RespuestasRapidasDialog open={respuestasAbierto} onOpenChange={setRespuestasAbierto} />
+      <CotizarDialog
+        lead={lead}
+        open={cotizarAbierto}
+        onOpenChange={setCotizarAbierto}
+        // Si ya había algo escrito no se pisa: el presupuesto va debajo.
+        onUsar={(texto) => {
+          setText(text.trim() ? `${text.trimEnd()}\n\n${texto}` : texto)
+          requestAnimationFrame(() => textareaRef.current?.focus())
+        }}
+      />
 
       <div
         className={cn(
@@ -373,6 +388,16 @@ function OpenComposer({
                 onClick={() => setRespuestasAbierto(true)}
               >
                 <Zap className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label="Cotizar"
+                title="Cotizar: arma el presupuesto según las UF"
+                onClick={() => setCotizarAbierto(true)}
+              >
+                <Calculator className="size-4" />
               </Button>
               <span className="ml-auto mr-2 hidden text-[11px] text-muted-foreground lg:inline">
                 Enter envía · Shift+Enter nueva línea · / respuestas

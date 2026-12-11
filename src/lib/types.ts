@@ -779,3 +779,14 @@ export interface ProgramadosSummary {
   vencidos: number
   fallidos: number
 }
+
+// CRM Tanda 8b: presupuesto (UF x precio fijo por UF). El texto lo arma el servidor; la persona lo revisa y lo manda.
+export interface CotizacionLead {
+  unidades: number[]
+  total_uf: number
+  precio_por_uf: number
+  total_mensual: number
+  texto: string
+  uf_guardadas: boolean
+  units_count: number | null
+}
