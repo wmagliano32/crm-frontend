@@ -49,7 +49,10 @@ function reorderNeverWrote(leads: Lead[], neverWroteFirst: boolean): Lead[] {
   const wrote: Lead[] = []
   const neverWrote: Lead[] = []
   for (const lead of leads) {
-    ;(lead.last_inbound_at ? wrote : neverWrote).push(lead)
+    // En Clientes también cuenta lo que les escribimos nosotros (plantilla o mensaje): si se le escribió,
+    // sube según ese último mensaje aunque el cliente nunca haya contestado. En Prospectos no cambia.
+    const hablado = neverWroteFirst ? !!lead.last_inbound_at : !!(lead.last_inbound_at || lead.last_message_at)
+    ;(hablado ? wrote : neverWrote).push(lead)
   }
   neverWrote.sort((a, b) => displayNameFor(a).localeCompare(displayNameFor(b), "es", { sensitivity: "base" }))
   return neverWroteFirst ? [...neverWrote, ...wrote] : [...wrote, ...neverWrote]
