@@ -115,7 +115,7 @@ function ClientesContenido() {
             >
               <span className="block font-medium">{p.etiqueta}</span>
               <span className="block text-xs text-muted-foreground">
-                {p.cargada ? p.texto : "Falta cargar el código en Ajustes."}
+                {p.cargada ? p.texto.replace("{1}", "(nombre)") : "Falta cargar el código en Ajustes."}
               </span>
             </button>
           ))}
